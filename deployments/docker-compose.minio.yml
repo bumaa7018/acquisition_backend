@@ -26,15 +26,17 @@ x-logging: &default-logging
 
 services:
   minio:
-    # ЯАГААД quay.io, Docker Hub БИШ:
-    # Docker Hub дээрх `minio/minio` нь нэвтрэлт шаарддаг болсон — нэвтрээгүй
-    # (эсвэл өөр бүртгэлтэй) машин дээр `make up` нь
-    #   "pull access denied for minio/minio ... may require 'docker login'"
-    # гэж унадаг ба тэр алдаа compose-ийн БҮХ pull-ыг цуцалдаг тул loki /
-    # promtail / grafana мөн хамт "Error" болж, шалтгаан нь далдарна.
-    # quay.io нь MinIO-гийн албан ёсны нөгөө бүртгэл — ЯГ ИЖИЛ tag, нэвтрэхгүй.
-    image: quay.io/minio/minio:RELEASE.2024-09-22T00-33-43Z
-    command: server /data --console-address ":9001"
+    # ЯАГААД bitnamilegacy, quay.io/Docker Hub-ийн minio/minio БИШ:
+    # MinIO нь албан ёсны image-ээ (minio/minio, quay.io/minio/minio — tag бүр,
+    # `latest` ч) нийтлэхээ больсон: `docker pull` нь
+    #   "unauthorized: access to the requested resource is not authorized"
+    # (quay.io) / "pull access denied for minio/minio" (Docker Hub) гэж унаж,
+    # compose-ийн БҮХ pull-ыг цуцалдаг. bitnamilegacy/minio нь ЖИНХЭНЭ MinIO
+    # server (нэвтрэлтгүй татагдана), хувилбар нь тогтмол (2025.7.23).
+    # Үүнд `mc` болон `curl` багтсан. Анхаар: bitnamilegacy нь шинэчлэгдэхээ
+    # больсон архив — удаан хугацаанд өөр S3 (жишээ нь гадаад MinIO/S3) руу
+    # шилжихийг төлөвлө (.env: S3_ENDPOINT, S3_*).
+    image: docker.io/bitnamilegacy/minio:2025.7.23
     environment:
       TZ: Asia/Ulaanbaatar
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
@@ -48,9 +50,10 @@ services:
       - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - minio_data:/data
+      # Bitnami image: өгөгдлийн хавтас /bitnami/minio/data (1001 хэрэглэгч бичнэ)
+      - minio_data:/bitnami/minio/data
     healthcheck:
-      test: ["CMD-SHELL", "mc ready local || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/ready || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 20
