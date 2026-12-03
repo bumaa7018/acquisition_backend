@@ -1,4 +1,4 @@
-.PHONY: run dev build test test-e2e test-cover lint migrate-up migrate-down migrate-auth-up migrate-auth-down migrate-main-up migrate-main-down up down reset reset-db logs seed seed-admin-example seed-external-users seed-compensation-samples seed-valuation-samples seed-parcel-workflow seed-parcel-samples seed-mock seed-mock-geometry swag deploy docker-rebuild middleware-run middleware-docker-build middleware-docker-up middleware-docker-down middleware-docker-logs middleware-docker-restart fe-network fe-build fe-up fe-down fe-logs fe-restart all-up all-down
+.PHONY: install-all install-check run dev build test test-e2e test-cover lint migrate-up migrate-down migrate-auth-up migrate-auth-down migrate-main-up migrate-main-down up down reset reset-db logs seed seed-admin-example seed-external-users seed-compensation-samples seed-valuation-samples seed-parcel-workflow seed-parcel-samples seed-mock seed-mock-geometry swag deploy docker-rebuild middleware-run middleware-docker-build middleware-docker-up middleware-docker-down middleware-docker-logs middleware-docker-restart fe-network fe-build fe-up fe-down fe-logs fe-restart all-up all-down
 
 # GOROOT-ыг Go өөрөө тодорхойлно. gvm (~/.zshrc) нь GOROOT=/usr/local/go гэж
 # тавьдаг ба тэр нь go.mod-ийн шаардаж татдаг toolchain-аас (GOTOOLCHAIN=auto)
@@ -187,6 +187,14 @@ middleware-docker-logs:
 
 middleware-docker-restart:
 	$(MAKE) -C $(MW_DIR) docker-restart
+
+# Бүх системийг (backend, MinIO, middleware, GeoServer, frontend) нэг командаар
+# суулгаж асаах — scripts/install-all.sh, INSTALLATION.md
+install-all:
+	./scripts/install-all.sh
+
+install-check:
+	./scripts/install-all.sh --check
 
 # ─── Frontend ──────────────────────────────────────────────────────────────────
 FE_DIR ?= ../government-frontend
