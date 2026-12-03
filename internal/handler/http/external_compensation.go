@@ -193,19 +193,26 @@ func toExternalCompensationRow(r *domain.ReportParcelRow) externalCompensationRo
 // ListCompensations godoc
 //
 //	@Summary		Нөхөх олговрын мэдээлэл (гадаад систем)
-//	@Description	Чөлөөлсөн газрын нөхөх олговрын ҮНДСЭН үнэлгээний мэдээлэл (дэлгэцийн тайлантай ижил тоо). Танилт: X-API-Key. ГУРВАН хэлбэр — parcel_id (тухайлсан нэгж талбар) / plan_parcel_id (чөлөөлөлтийн төлөвлөгөөний нэгж талбар) / plan_code (төлөвлөгөөний дугаар). Аль нэгийг заавал. Хэлбэр 2, 3-д төлөвийн тоолол ба нийт дүн (summary) хамт гарна.
+//	@Description	Чөлөөлсөн газрын нөхөх олговрын ҮНДСЭН үнэлгээний мэдээлэл (дэлгэцийн тайлантай ижил тоо).
+//	@Description	НЭВТРЭЛТ: JWT БИШ, `X-API-Key` толгой (эсвэл `Authorization: Bearer <түлхүүр>`). Түлхүүрийг серверийн .env-ийн EXTERNAL_API_KEYS=нэр:түлхүүр,нэр2:түлхүүр2 хэлбэрээр бүртгэнэ (`openssl rand -hex 32`). Түлхүүр тохируулаагүй бол 503, буруу бол 401, нэг IP-ээс минутад 120-аас олон хүсэлт бол 429.
+//	@Description	ШҮҮЛТҮҮР: parcel_id, plan_parcel_id, plan_code, acquisition_id-ийн ХАМГИЙН БАГАДАА НЭГИЙГ заавал өгнө (эс бөгөөс 400). parcel_id нь тухайлсан нэгж талбар; plan_parcel_id нь чөлөөлөлтийн төлөвлөгөөний нэгж талбараар үүссэн бүх нэгж талбар; plan_code нь төлөвлөгөөний дугаар (яг таарал); acquisition_id нь тодорхой чөлөөлөлт. year-ээр төлөв өөрчлөгдсөн оноор нарийвчилна (олон удаа эсвэл таслалаар). page, page_size (анхдагч 50, дээд тал 200) хуудаслана.
+//	@Description	ХАРИУ: data.summary нь хуудаслалтаас хамаарахгүй, шүүлтэд таарсан БҮХ мөрийн нэгтгэл (чөлөөлөлт, нэгж талбарын тоо, талбай, нөхөх олговрын нийт дүн, төлөвийн тоолол). data.parcels нь тухайн хуудасны мөрүүд. Хөндлөнгийн болон МИКА-гийн зэрэгцээ үнэлгээ, баримт бичиг гадагш гарахгүй.
+//	@Description	ЖИШЭЭ: curl -H "X-API-Key: $KEY" "http://HOST/api/v1/external/compensations?plan_code=2026-04-011-9878&page=1&page_size=200"
 //	@Tags			external
+//	@Security		ApiKeyAuth
 //	@Produce		json
 //	@Param			parcel_id		query		string	false	"Нэгж талбарын дугаар"
 //	@Param			plan_parcel_id	query		string	false	"Чөлөөлөлтийн төлөвлөгөөний нэгж талбарын дугаар"
 //	@Param			plan_code		query		string	false	"Төлөвлөгөөний дугаар (яг таарал)"
-//	@Param			acquisition_id	query		string	false	"Чөлөөлөлтийн ID (UUID)"
-//	@Param			year			query		int		false	"Төлөв өөрчлөгдсөн он (олон удаа зааж болно)"
+//	@Param			acquisition_id	query		string	false	"Чөлөөлөлтийн ID (UUID); дээрх шүүлтүүртэй хамт эсвэл ганцаараа"
+//	@Param			year			query		int		false	"Төлөв өөрчлөгдсөн он (олон удаа эсвэл таслалаар зааж болно)"
 //	@Param			page			query		int		false	"Хуудас (1-ээс)"
-//	@Param			page_size		query		int		false	"Хуудасны хэмжээ (дээд тал 200)"
+//	@Param			page_size		query		int		false	"Хуудасны хэмжээ (анхдагч 50, дээд тал 200)"
 //	@Success		200				{object}	response.Response
-//	@Failure		400				{object}	response.Response
-//	@Failure		401				{object}	response.Response
+//	@Failure		400				{object}	response.Response	"Шүүлтүүр заагаагүй эсвэл acquisition_id UUID биш"
+//	@Failure		401				{object}	response.Response	"Түлхүүр байхгүй эсвэл буруу"
+//	@Failure		429				{object}	response.Response	"Хүсэлтийн хязгаар хэтэрсэн"
+//	@Failure		503				{object}	response.Response	"Сервер дээр EXTERNAL_API_KEYS тохируулаагүй"
 //	@Router			/external/compensations [get]
 func (h *ExternalCompensationHandler) ListCompensations(c *gin.Context) {
 	parcelID := strings.TrimSpace(c.Query("parcel_id"))

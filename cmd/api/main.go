@@ -17,6 +17,11 @@
 // @name Authorization
 // @description Type "Bearer" followed by a space and the JWT token.
 
+// @securityDefinitions.apikey ApiKeyAuth
+// @in header
+// @name X-API-Key
+// @description Гадаад системийн түлхүүр (EXTERNAL_API_KEYS). Зөвхөн /external/* гарцад.
+
 package main
 
 import (

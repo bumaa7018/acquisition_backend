@@ -6,11 +6,21 @@ definitions:
         type: integer
       existing:
         type: integer
+      overlapping_parcels:
+        description: |-
+          OverlappingParcels — БАЙРШЛААР давхардсан нэгж талбарын тоо. 0-ээс их бол
+          "Хээрийн судалгаа" төлөв рүү шилжих боломжгүй.
+        type: integer
       parcel_ids:
         description: Энэ чөлөөлөлтөд бүртгэлтэй болсон дугаарууд (created + existing)
         items:
           type: string
         type: array
+      removed_outside:
+        description: |-
+          RemovedOutside — чөлөөлөх ХИЛД БАГТААГҮЙ тул хасагдсан нэгж талбарын тоо
+          (зөвхөн "Шинэ" төлөвт автоматаар хасагдана).
+        type: integer
       skipped:
         type: integer
       total:
@@ -26,6 +36,27 @@ definitions:
     properties:
       role_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  http.basemapRequest:
+    properties:
+      attribution:
+        type: string
+      enabled:
+        type: boolean
+      extent:
+        items:
+          type: number
+        type: array
+      layer:
+        type: string
+      max_zoom:
+        type: integer
+      name:
+        type: string
+      type:
+        type: string
+      url:
         type: string
     type: object
   http.changePasswordBody:
@@ -161,6 +192,21 @@ definitions:
         type: integer
       total_pages:
         example: 5
+        type: integer
+    type: object
+  http.parcelSurveyRequest:
+    properties:
+      chimney_count:
+        type: integer
+      cohabitant_count:
+        type: integer
+      note:
+        type: string
+      relocation_address:
+        type: string
+      relocation_type:
+        type: string
+      toilet_count:
         type: integer
     type: object
   http.permissionResponse:
@@ -314,6 +360,9 @@ paths:
     post:
       consumes:
       - application/json
+      description: |-
+        ЗӨВХӨН authdb (sdplatform.sd_user)-ээс шалгана. Мэргэжлийн
+        байгууллага /auth/prof/login-ээр нэвтэрнэ.
       parameters:
       - description: Login credentials
         in: body
@@ -336,7 +385,7 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Login
+      summary: Login (дотоод хэрэглэгч)
       tags:
       - Auth
   /auth/logout:
@@ -351,6 +400,38 @@ paths:
       security:
       - BearerAuth: []
       summary: Logout
+      tags:
+      - Auth
+  /auth/prof/login:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        ЗӨВХӨН appdb-ийн valuation_org_employee-ээс шалгана. Дотоод
+        хэрэглэгч энд нэвтрэхгүй.
+      parameters:
+      - description: Login credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.loginBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Login (мэргэжлийн байгууллага)
       tags:
       - Auth
   /auth/refresh:
@@ -472,8 +553,77 @@ paths:
       - compensations
   /dashboard:
     get:
-      description: Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд
-        буцаана
+      description: |-
+        Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд буцаана
+        Он / дүүрэг / хороогоор нөхөх олговрын дүн, олгосон дүн, тоо
+      parameters:
+      - collectionFormat: csv
+        description: Он (олон удаа)
+        in: query
+        items:
+          type: integer
+        name: year
+        type: array
+      - description: Дүүрэг/сум
+        in: query
+        name: au2_code
+        type: string
+      - description: Хороо/баг
+        in: query
+        name: au3_code
+        type: string
+      produces:
+      - application/json
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      - BearerAuth: []
+      summary: Санхүүгийн хяналтын самбарын нэгтгэл
+      tags:
+      - dashboard
+      - dashboard
+  /dashboard/decision-funding:
+    get:
+      description: |-
+        Санхүүжилтийн ОНООР: төлөвлөсөн санхүүжилт, захирамж гарсан
+        (олгогдсон / хүлээгдэж буй) ба захирамжийн төсөлд байгаа олговор.
+      parameters:
+      - collectionFormat: csv
+        description: Санхүүжилтийн он (олон удаа)
+        in: query
+        items:
+          type: integer
+        name: year
+        type: array
+      - description: Чөлөөлөлт
+        in: query
+        name: acquisition_id
+        type: string
+      - description: Төлөвлөгөөний код
+        in: query
+        name: plan_code
+        type: string
+      - description: Ерөнхий ангилал
+        in: query
+        name: general_category_id
+        type: integer
+      - description: Дэд ангилал
+        in: query
+        name: sub_category_id
+        type: integer
+      - description: Сум/дүүрэг
+        in: query
+        name: au2_code
+        type: string
+      - description: Хариуцсан ажилтан
+        in: query
+        name: assigned_user_id
+        type: string
       produces:
       - application/json
       responses:
@@ -483,8 +633,44 @@ paths:
             $ref: '#/definitions/response.Response'
       security:
       - BearerAuth: []
-      summary: Дашбоардын нийлмэл мэдээлэл
+      summary: Захирамж ба санхүүжилтийн нэгтгэл
       tags:
+      - dashboard
+  /dashboard/finance:
+    get:
+      description: |-
+        Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд буцаана
+        Он / дүүрэг / хороогоор нөхөх олговрын дүн, олгосон дүн, тоо
+      parameters:
+      - collectionFormat: csv
+        description: Он (олон удаа)
+        in: query
+        items:
+          type: integer
+        name: year
+        type: array
+      - description: Дүүрэг/сум
+        in: query
+        name: au2_code
+        type: string
+      - description: Хороо/баг
+        in: query
+        name: au3_code
+        type: string
+      produces:
+      - application/json
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      - BearerAuth: []
+      summary: Санхүүгийн хяналтын самбарын нэгтгэл
+      tags:
+      - dashboard
       - dashboard
   /decision-drafts:
     get:
@@ -516,6 +702,10 @@ paths:
       - description: Хугацаа (он)
         in: query
         name: duration_year
+        type: integer
+      - description: Санхүүжилтийн он — нэгтгэл мөн тэр оных
+        in: query
+        name: funding_year
         type: integer
       - description: 'Төлөв: 1=Төсөл, 2=Баталгаажсан'
         in: query
@@ -631,15 +821,35 @@ paths:
   /decision-drafts/{id}/confirm:
     post:
       consumes:
-      - application/json
-      description: Захирамжийн дугаар болон огноог бөглөж баталгаажуулна. Үүнээс хойш
-        өөрчлөлт орохгүй.
+      - multipart/form-data
+      description: |-
+        Захирамжийн дугаар, огноо болон хавсралт файлыг (PDF, заавал) авч баталгаажуулна. Үүнээс хойш өөрчлөлт орохгүй.
+        Хавсралт нь «Захирамж» төрлөөр захирамжид холбогдсон бүх нэгж талбарын хавсралт болно.
       parameters:
       - description: Захирамжийн төслийн ID
         in: path
         name: id
         required: true
         type: string
+      - description: Захирамжийн дугаар
+        in: formData
+        name: decree_number
+        required: true
+        type: string
+      - description: Захирамжийн огноо (YYYY-MM-DD)
+        in: formData
+        name: decision_date
+        required: true
+        type: string
+      - description: Тайлбар
+        in: formData
+        name: note
+        type: string
+      - description: Захирамжийн хавсралт (PDF)
+        in: formData
+        name: file
+        required: true
+        type: file
       produces:
       - application/json
       responses:
@@ -856,6 +1066,97 @@ paths:
       summary: Захирамжийн төслийн явцын түүх
       tags:
       - decision-draft
+  /external/compensations:
+    get:
+      description: |-
+        Чөлөөлсөн газрын нөхөх олговрын ҮНДСЭН үнэлгээний мэдээлэл (дэлгэцийн тайлантай ижил тоо).
+        НЭВТРЭЛТ: JWT БИШ, `X-API-Key` толгой (эсвэл `Authorization: Bearer <түлхүүр>`). Түлхүүрийг серверийн .env-ийн EXTERNAL_API_KEYS=нэр:түлхүүр,нэр2:түлхүүр2 хэлбэрээр бүртгэнэ (`openssl rand -hex 32`). Түлхүүр тохируулаагүй бол 503, буруу бол 401, нэг IP-ээс минутад 120-аас олон хүсэлт бол 429.
+        ШҮҮЛТҮҮР: parcel_id, plan_parcel_id, plan_code, acquisition_id-ийн ХАМГИЙН БАГАДАА НЭГИЙГ заавал өгнө (эс бөгөөс 400). parcel_id нь тухайлсан нэгж талбар; plan_parcel_id нь чөлөөлөлтийн төлөвлөгөөний нэгж талбараар үүссэн бүх нэгж талбар; plan_code нь төлөвлөгөөний дугаар (яг таарал); acquisition_id нь тодорхой чөлөөлөлт. year-ээр төлөв өөрчлөгдсөн оноор нарийвчилна (олон удаа эсвэл таслалаар). page, page_size (анхдагч 50, дээд тал 200) хуудаслана.
+        ХАРИУ: data.summary нь хуудаслалтаас хамаарахгүй, шүүлтэд таарсан БҮХ мөрийн нэгтгэл (чөлөөлөлт, нэгж талбарын тоо, талбай, нөхөх олговрын нийт дүн, төлөвийн тоолол). data.parcels нь тухайн хуудасны мөрүүд. Хөндлөнгийн болон МИКА-гийн зэрэгцээ үнэлгээ, баримт бичиг гадагш гарахгүй.
+        ЖИШЭЭ: curl -H "X-API-Key: $KEY" "http://HOST/api/v1/external/compensations?plan_code=2026-04-011-9878&page=1&page_size=200"
+      parameters:
+      - description: Нэгж талбарын дугаар
+        in: query
+        name: parcel_id
+        type: string
+      - description: Чөлөөлөлтийн төлөвлөгөөний нэгж талбарын дугаар
+        in: query
+        name: plan_parcel_id
+        type: string
+      - description: Төлөвлөгөөний дугаар (яг таарал)
+        in: query
+        name: plan_code
+        type: string
+      - description: Чөлөөлөлтийн ID (UUID); дээрх шүүлтүүртэй хамт эсвэл ганцаараа
+        in: query
+        name: acquisition_id
+        type: string
+      - description: Төлөв өөрчлөгдсөн он (олон удаа эсвэл таслалаар зааж болно)
+        in: query
+        name: year
+        type: integer
+      - description: Хуудас (1-ээс)
+        in: query
+        name: page
+        type: integer
+      - description: Хуудасны хэмжээ (анхдагч 50, дээд тал 200)
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Шүүлтүүр заагаагүй эсвэл acquisition_id UUID биш
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Түлхүүр байхгүй эсвэл буруу
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Хүсэлтийн хязгаар хэтэрсэн
+          schema:
+            $ref: '#/definitions/response.Response'
+        "503":
+          description: Сервер дээр EXTERNAL_API_KEYS тохируулаагүй
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Нөхөх олговрын мэдээлэл (гадаад систем)
+      tags:
+      - external
+  /files/authorize:
+    get:
+      description: frontend-ийн /api/files proxy энэ маршрутаар объект тус бүрийн
+        эрхийг шалгана
+      parameters:
+      - description: Объектын түлхүүр (namespace/owner_id/нэр)
+        in: query
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Файлын объектод хандах эрхийг шалгах
+      tags:
+      - files
   /funding-sources:
     get:
       produces:
@@ -974,13 +1275,17 @@ paths:
       consumes:
       - multipart/form-data
       description: |-
-        plan_code-аар төлөвлөгөөг secondary DB-аас хайж, shapefile шалгаад чөлөөлөлт үүсгэнэ.
-        Талбайн хэмжээ (area_m2) нь shapefile-ийн хилээс АВТОМАТААР тооцогдоно — гараас оруулахгүй.
+        plan_parcel_id-аар төлөвлөгөөг middleware-ээс татаж appdb-ийн plan хүснэгтэд хадгалаад чөлөөлөлт үүсгэнэ.
+        Чөлөөлөлтийн ХИЛ нь олдсон ТӨЛӨВЛӨГӨӨНИЙ хилээс ХУУЛАГДАНА — гараас shapefile оруулахгүй.
+        Төлөвлөгөөнд хил байхгүй бол 422-оор бүртгэгдэхгүй.
+        Талбайн хэмжээ (area_m2) нь тэр хилээс АВТОМАТААР тооцогдоно — гараас оруулахгүй.
         Нэгж талбарыг үүсгэх үед автоматаар ТАТАХГҮЙ (хил шинэчлэх эсвэл sync-ээр татагдана).
+        Хилийн шалгалт (биелэхгүй бол 422-оор бүртгэгдэхгүй):
+        Чөлөөлөх хил нь ЗӨВХӨН нэг сум/дүүрэгт (au2) багтсан байх — дамнасан бол "Сум/дүүрэг дамнах боломжгүй".
       parameters:
-      - description: Газар зохион байгуулалтын төлөвлөгөөний дугаар
+      - description: Төлөвлөгөөний нэгж талбарын дугаар
         in: formData
-        name: plan_code
+        name: plan_parcel_id
         required: true
         type: string
       - description: Эхлэх огноо (YYYY-MM-DD)
@@ -992,11 +1297,6 @@ paths:
         in: formData
         name: end_date
         type: string
-      - description: Чөлөөлөх бүсийн хил (.shp файл)
-        in: formData
-        name: shapefile
-        required: true
-        type: file
       produces:
       - application/json
       responses:
@@ -1023,7 +1323,12 @@ paths:
       - land-acquisitions
   /land-acquisitions/{id}:
     delete:
-      description: Зөвхөн статус нь NEW үед устгах боломжтой
+      description: |-
+        Устгалт нь SOFT delete — мөр устахгүй, "устгасан" гэж тэмдэглэгдэж
+        бүх уншилтаас хасагдана (CASCADE-ээр холбоотой 23 хүснэгт цэвэрлэгдэхгүй).
+        Хязгаарлалт: 1) зөвхөн "Шинэ" төлөвтэй (403), 2) "Чөлөөлсөн" төлөвтэй
+        нэгж талбартай бол устгахгүй (409), 3) баталгаажсан захирамжтай
+        холбогдсон бол устгахгүй (409). Хавсралт/дроны файлууд фонд цэвэрлэгдэнэ.
       parameters:
       - description: LandAcquisition UUID
         in: path
@@ -1041,6 +1346,10 @@ paths:
             $ref: '#/definitions/response.Response'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/response.Response'
       security:
@@ -1074,19 +1383,27 @@ paths:
     put:
       consumes:
       - multipart/form-data
-      description: Геометр өөрчлөхдөө shapefile оруулна. Геометр өөрчлөгдвөл хуучин
-        холбогдсон нэгж талбарууд хэвээр үлдэж, шинэ хилтэй давхцах дутуу нэгж талбарууд
-        нэмэгдэнэ.
+      description: |-
+        ХИЛ солих ХОЁР зам (хоёуланг зэрэг өгвөл 400):
+        1) plan_parcel_id — тэр дугаараар төлөвлөгөөг дахин хайж, олдсон ТӨЛӨВЛӨГӨӨНИЙ хилийг шинэ хил болгоно.
+        2) shapefile — гараас (.shp) оруулсан хилээр солино. Талбайн зөрүү нь төлөвлөгөөний хилийн талбайгаас 30%-иас БАГА байх ёстой (үгүй бол 422). Төлөвлөгөөний мэдээлэл хөндөгдөхгүй.
+        Хил солиход ЗӨВХӨН чөлөөлөлтийн хил (талбай, сум/баг, хилийн түүх) өөрчлөгдөнө — нэгж талбарт юу ч хийгдэхгүй (ГУС-аас татахгүй, бүртгэхгүй, устгахгүй, нөлөөлөлд өртсөн хил/талбайг дахин бодохгүй). Шинэ хилээс гарах нэгж талбарыг хадгалахаас өмнө boundary-preview / boundary-outside-parcels-аар харна.
+        Шинэ хил дээр Create-тай ИЖИЛ шалгалт хийгдэнэ: нэг сум/дүүрэгт багтах.
       parameters:
       - description: LandAcquisition UUID
         in: path
         name: id
         required: true
         type: string
-      - description: Шинэ төлөвлөгөөний дугаар (солих бол shapefile заавал)
+      - description: Төлөвлөгөөний нэгж талбарын дугаар — өгвөл хил тэр төлөвлөгөөнөөс
+          дахин хуулагдана
         in: formData
-        name: plan_code
+        name: plan_parcel_id
         type: string
+      - description: Шинэ хилийн .shp файл (гараас хил засах)
+        in: formData
+        name: shapefile
+        type: file
       - description: Эхлэх огноо (YYYY-MM-DD)
         in: formData
         name: start_date
@@ -1095,10 +1412,6 @@ paths:
         in: formData
         name: end_date
         type: string
-      - description: Шинэ хилийн .shp файл
-        in: formData
-        name: shapefile
-        type: file
       produces:
       - application/json
       responses:
@@ -1329,6 +1642,87 @@ paths:
       security:
       - BearerAuth: []
       summary: Чөлөөлөлтийн хилийн өөрчлөлтийн түүх
+      tags:
+      - land-acquisitions
+  /land-acquisitions/{id}/boundary-outside-parcels:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Өгсөн хилтэй ОГТ давхцахгүй болох бүртгэлтэй нэгж талбаруудыг (дугаар, төлөв, геометр) буцаана.
+        Төлөвлөгөөний дугаараар хил солихын өмнө анхааруулга харуулахад. Юу ч хадгалахгүй, өөрчлөхгүй.
+      parameters:
+      - description: LandAcquisition UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: '{\'
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Шинэ хилээс гарах нэгж талбар (ХАДГАЛАЛГҮЙ)
+      tags:
+      - land-acquisitions
+  /land-acquisitions/{id}/boundary-preview:
+    post:
+      consumes:
+      - multipart/form-data
+      description: |-
+        .shp файлыг уншиж, хилийн WKT ба талбайн зөрүүг буцаана — хадгалахаас өмнө газрын зураг дээр харах, зөрүүг тоогоор мэдэхэд.
+        Талбай нь нэгж талбартай ИЖИЛ аргачлалаар (public.calculate_area_utm) бодогдоно. Зөрүү хязгаараас хэтэрсэн ч энд алдаа буцахгүй — accepted=false болно.
+      parameters:
+      - description: LandAcquisition UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Хилийн .shp файл
+        in: formData
+        name: shapefile
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Гараас оруулах хилийг ХАДГАЛАЛГҮЙ шалгах
       tags:
       - land-acquisitions
   /land-acquisitions/{id}/compensations/{comp_id}/approve:
@@ -1733,6 +2127,71 @@ paths:
       summary: Нэгж талбарын нөхөн төлбөрийн төлөв шинэчлэх
       tags:
       - land-acquisitions
+  /land-acquisitions/{id}/parcels/{parcel_id}/estimated-value:
+    patch:
+      consumes:
+      - application/json
+      description: value өгөөгүй бол хадгалсан суурь төлбөр, өртсөн талбайгаар сервер
+        тооцно (confidence_percent — итгэлцүүр; ӨМЧЛӨХ эрхийн газарт хэрэглэгдэхгүй).
+        value=null бол үнэлгээг арилгана.
+      parameters:
+      - description: LandAcquisition UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Нэгж талбарын UUID
+        in: path
+        name: parcel_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Нэгж талбарын ТӨСӨӨЛЛИЙН үнэлгээ хадгалах
+      tags:
+      - land-acquisitions
+  /land-acquisitions/{id}/parcels/{parcel_id}/estimated-value/history:
+    get:
+      description: Өөрчлөлт бүр (тооцоолол ба арилгалт) хавсралттайгаа, шинэ мөрөөс
+        хуучин руу
+      parameters:
+      - description: LandAcquisition UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Нэгж талбарын UUID
+        in: path
+        name: parcel_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Нэгж талбарын ТӨСӨӨЛЛИЙН үнэлгээний өөрчлөлтийн түүх
+      tags:
+      - land-acquisitions
   /land-acquisitions/{id}/parcels/{parcel_id}/payment-recipient:
     put:
       consumes:
@@ -1934,6 +2393,76 @@ paths:
       summary: Нэгж талбарын хавсралтыг эх системээс татах
       tags:
       - land-acquisitions
+  /land-acquisitions/{id}/parcels/{parcel_id}/sync/holders:
+    post:
+      description: Хадгалагдсан app_no-гоор иргэн/хуулийн этгээдийн мэдээллийг ГУС-аас
+        татна.
+      parameters:
+      - description: LandAcquisition UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Нэгж талбарын дугаар
+        in: path
+        name: parcel_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "422":
+          description: app_no байхгүй — эхлээд /sync
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Нэгж талбарын эзэмшигчдийг татах
+      tags:
+      - land-acquisitions
+  /land-acquisitions/{id}/parcels/{parcel_id}/sync/ownership:
+    post:
+      description: ХУР (XYP) гарцаас нэгж талбарын дугаараар өмчлөгчид ба өмчлөлийн
+        түүхийг татаж хадгална. Нэгж талбарын мөрүүд БҮХЭЛДЭЭ орлуулагдана.
+      parameters:
+      - description: Газар чөлөөлөлтийн ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Нэгж талбарын дугаар (код)
+        in: path
+        name: parcel_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: УБЕГ-ийн газар өмчлөлийн бүртгэл татах
+      tags:
+      - land-acquisitions
   /land-acquisitions/{id}/parcels/{parcel_id}/valuation:
     patch:
       consumes:
@@ -1968,9 +2497,11 @@ paths:
   /land-acquisitions/{id}/parcels/by-acquisition:
     post:
       description: |-
-        Чөлөөлөлтийн хилээр дундын сервисийн /parcels/by/acquisition-ыг дуудаж,
-        давхцах нэгж талбарын ДУГААРУУДЫГ авч бүртгэнэ. Дэлгэрэнгүй мэдээлэл
-        ЭНД татагдахгүй — дараа нь дугаар тус бүрээр
+        Чөлөөлөлтийн хилээр дундын сервисийн /parcels/by/acquisition-ыг 100-ийн
+        БАГЦААР дуудаж (250 талбар = 3 хүсэлт), давхцах нэгж талбаруудыг
+        бүртгэлийн баганатайгаа (геометр, талбай, зориулалт, хаяг, эрхийн
+        хугацаа) хамт бүртгэнэ. ЭРХ ЗҮЙН дэлгэрэнгүй (хүсэлт, шийдвэр, гэрээ,
+        улсын бүртгэл, эзэмшигч) ЭНД татагдахгүй — дараа нь дугаар тус бүрээр
         /land-acquisitions/{id}/parcels/{parcel_id}/sync дуудна.
         Дугаар бүрийг бүртгэхийн өмнө байгаа эсэхийг шалгах тул давхардал үүсэхгүй.
       parameters:
@@ -2028,6 +2559,153 @@ paths:
       summary: Статус өөрчлөлтийн түүх
       tags:
       - land-acquisitions
+  /land-acquisitions/{id}/socio-survey:
+    get:
+      description: Чөлөөлөлтөд бүртгэсэн судалгааны дүн (зөвшөөрсөн/татгалзсан тоо,
+        тайлбар, PDF). Бүртгэл ороогүй бол data=null.
+      parameters:
+      - description: Газар чөлөөлөлтийн ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Нийгэм, эдийн засгийн судалгааны бүртгэл
+      tags:
+      - land-acquisitions
+    post:
+      consumes:
+      - multipart/form-data
+      description: Зөвшөөрсөн/татгалзсан тоо, тайлбар ба судалгааны PDF-ийг хадгална.
+        Чөлөөлөлтөд НЭГ бүртгэл байх ба дахин оруулахад орлогдоно. Файл нь ЗӨВХӨН
+        PDF; олон файлыг frontend нэг PDF болгож нэгтгэж илгээнэ.
+      parameters:
+      - description: Газар чөлөөлөлтийн ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Зөвшөөрсөн тоо
+        in: formData
+        name: agreed_count
+        required: true
+        type: integer
+      - description: Татгалзсан тоо
+        in: formData
+        name: rejected_count
+        required: true
+        type: integer
+      - description: Тайлбар
+        in: formData
+        name: note
+        type: string
+      - description: Судалгааны файл (PDF)
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Нийгэм, эдийн засгийн судалгааны мэдээлэл оруулах
+      tags:
+      - land-acquisitions
+  /land-acquisitions/districts:
+    get:
+      description: |-
+        Тайлан/нэгж талбарын хуудасны "Төлөвлөгөө" ба "Газар чөлөөлөлт"
+        сонголтуудыг дүүргэхэд зориулав. Үндсэн жагсаалт (GET
+        /land-acquisitions) нь мөр тутамд нэгж талбарын COUNT(*) болон
+        sdplatform join хийдэг тул dropdown-д хэрэглэвэл өгөгдөл өсөх
+        тутам удааширч timeout болдог. Энд зөвхөн id, нэр, план код,
+        план нэр буцна — хуудаслалтгүй.
+
+        Эрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй (роль/permission шалгахгүй).
+        Жагсаалтын шүүлтүүрийг хэн ч харж болно; бодит өгөгдлийн эрх нь
+        жагсаалтын endpoint-ууд дээрээ шалгагдана.
+        Чөлөөлөлт бүртгэгдсэн сум/дүүргүүд (land_acquisition_au-аас
+        давхардалгүй). Дашбоард болон чөлөөлөлтийн жагсаалтын
+        "Дүүрэг" сонголтыг дүүргэнэ.
+
+        Эрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй — FilterOptions-той
+        ижил шалтгаанаар (шүүлтүүрийн сонголт хязгаарлагдвал хэрэглэгч
+        өөрт харагдах ёстой мөрүүдээ шүүж чадахгүй болно).
+      produces:
+      - application/json
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      - BearerAuth: []
+      summary: Шүүлтүүрийн сум/дүүргийн жагсаалт
+      tags:
+      - land-acquisitions
+      - land-acquisitions
+  /land-acquisitions/filter-options:
+    get:
+      description: |-
+        Тайлан/нэгж талбарын хуудасны "Төлөвлөгөө" ба "Газар чөлөөлөлт"
+        сонголтуудыг дүүргэхэд зориулав. Үндсэн жагсаалт (GET
+        /land-acquisitions) нь мөр тутамд нэгж талбарын COUNT(*) болон
+        sdplatform join хийдэг тул dropdown-д хэрэглэвэл өгөгдөл өсөх
+        тутам удааширч timeout болдог. Энд зөвхөн id, нэр, план код,
+        план нэр буцна — хуудаслалтгүй.
+
+        Эрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй (роль/permission шалгахгүй).
+        Жагсаалтын шүүлтүүрийг хэн ч харж болно; бодит өгөгдлийн эрх нь
+        жагсаалтын endpoint-ууд дээрээ шалгагдана.
+        Чөлөөлөлт бүртгэгдсэн сум/дүүргүүд (land_acquisition_au-аас
+        давхардалгүй). Дашбоард болон чөлөөлөлтийн жагсаалтын
+        "Дүүрэг" сонголтыг дүүргэнэ.
+
+        Эрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй — FilterOptions-той
+        ижил шалтгаанаар (шүүлтүүрийн сонголт хязгаарлагдвал хэрэглэгч
+        өөрт харагдах ёстой мөрүүдээ шүүж чадахгүй болно).
+      produces:
+      - application/json
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      - BearerAuth: []
+      summary: Шүүлтүүрийн сум/дүүргийн жагсаалт
+      tags:
+      - land-acquisitions
+      - land-acquisitions
   /land-acquisitions/suggest:
     get:
       parameters:
@@ -2048,6 +2726,26 @@ paths:
       summary: Газар чөлөөлөлт нэр/код-оор autocomplete хайлт
       tags:
       - land-acquisitions
+  /menus:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Системийн бүх цэс
+      tags:
+      - menus
+  /menus/me:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Нэвтэрсэн хэрэглэгчид харагдах цэс
+      tags:
+      - menus
   /notifications:
     get:
       parameters:
@@ -2123,6 +2821,63 @@ paths:
       summary: Уншаагүй мэдэгдлийн тоо
       tags:
       - notifications
+  /parcel-surveys:
+    get:
+      parameters:
+      - description: Чөлөөлөлтийн ID
+        in: query
+        name: acquisition_id
+        type: string
+      - description: Нэгж талбарын дугаар (ILIKE)
+        in: query
+        name: parcel_id
+        type: string
+      - description: 'true: бөглөсөн, false: хоосон'
+        in: query
+        name: answered
+        type: boolean
+      - description: 'Хуудас (default: 1)'
+        in: query
+        name: page
+        type: integer
+      - description: 'Хуудасны хэмжээ (default: 20, max: 200)'
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PaginatedResponse'
+      security:
+      - BearerAuth: []
+      summary: Чөлөөлөгдсөн газрын судалгааны жагсаалт
+      tags:
+      - parcel-surveys
+  /parcel-surveys/summary:
+    get:
+      parameters:
+      - collectionFormat: multi
+        description: Чөлөөлөлтийн ID (давтан өгч болно)
+        in: query
+        items:
+          type: string
+        name: acquisition_id
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Чөлөөлөгдсөн газрын судалгааны дүн (статистик)
+      tags:
+      - parcel-surveys
   /parcels:
     get:
       parameters:
@@ -2162,10 +2917,22 @@ paths:
         in: query
         name: status_id
         type: integer
+      - description: Чөлөөлөлтийн ерөнхий ангилал
+        in: query
+        name: general_category_id
+        type: integer
       - description: Идэвхтэй захирамжид холбогдоогүй нэгж талбар
         in: query
         name: unlinked_only
         type: boolean
+      - description: Эрэмбэлэх багана (parcel_id, acquisition_name, area_m2, compensation…)
+        in: query
+        name: sort
+        type: string
+      - description: 'Эрэмбийн чиглэл: asc | desc'
+        in: query
+        name: order
+        type: string
       produces:
       - application/json
       responses:
@@ -2232,6 +2999,138 @@ paths:
       summary: Эх системээс татсан хавсралтын файлыг харах/татах
       tags:
       - parcels
+  /parcels/{id}/emongolia-notices:
+    get:
+      parameters:
+      - description: Нэгж талбарын ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: E-Mongolia-гаар хүргүүлсэн мэдэгдлийн түүх
+      tags:
+      - parcels
+    post:
+      consumes:
+      - multipart/form-data
+      description: Мэдэгдэх хуудсын PDF-ийг иргэний регистрийн дугаараар E-Mongolia-руу
+        илгээнэ. Гадаад холболт одоогоор МОК тул түүхэд status="mocked" гэж бүртгэгдэнэ.
+      parameters:
+      - description: Нэгж талбарын ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Хүлээн авагчийн регистрийн дугаар
+        in: formData
+        name: register_no
+        required: true
+        type: string
+      - description: Хүлээн авагчийн нэр
+        in: formData
+        name: recipient_name
+        type: string
+      - description: Мэдэгдэх хуудас (PDF)
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Мэдэгдэх хуудсыг E-Mongolia-гаар хүргүүлэх
+      tags:
+      - parcels
+  /parcels/{id}/notice-emails:
+    get:
+      description: Нэгж талбар дээр имэйлээр илгээсэн урьдчилан мэдэгдэх хуудсуудын
+        түүх (шинэ нь эхэнд, огноотой).
+      parameters:
+      - description: Нэгж талбарын ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Мэдэгдэх хуудас илгээсэн түүх
+      tags:
+      - parcels
+    post:
+      consumes:
+      - multipart/form-data
+      description: Урьдчилан мэдэгдэх хуудсын PDF-ийг хавсаргаж иргэний имэйл руу
+        илгээнэ. Илгээлт бүр (амжилтгүй нь ч) түүхэд бүртгэгдэнэ.
+      parameters:
+      - description: Нэгж талбарын ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Хүлээн авагчийн имэйл
+        in: formData
+        name: to
+        required: true
+        type: string
+      - description: Мэдэгдэх хуудас (PDF)
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Мэдэгдэх хуудсыг имэйлээр илгээх
+      tags:
+      - parcels
   /parcels/{id}/payments:
     get:
       parameters:
@@ -2285,6 +3184,88 @@ paths:
       security:
       - BearerAuth: []
       summary: Нэгж талбарт төлбөрийн бичлэг нэмэх
+      tags:
+      - parcels
+  /parcels/{id}/survey:
+    delete:
+      description: Бүртгэл нэгж талбартайгаа үлдэж, хариултууд хоосорно.
+      parameters:
+      - description: Нэгж талбарын ID (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Чөлөөлөгдсөн газрын судалгааны хариултыг цэвэрлэх
+      tags:
+      - parcels
+    get:
+      description: Нэгж талбарын судалгааны дүн. Бүртгэл ороогүй бол data=null.
+      parameters:
+      - description: Нэгж талбарын ID (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Чөлөөлөгдсөн газрын судалгаа
+      tags:
+      - parcels
+    put:
+      consumes:
+      - application/json
+      description: 'Нэгж талбарт НЭГ бүртгэл — дахин хадгалахад орлогдоно. Тоон хариулт
+        1..999, relocation_type: ger_district | apartment.'
+      parameters:
+      - description: Нэгж талбарын ID (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Судалгааны хариулт
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.parcelSurveyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Чөлөөлөгдсөн газрын судалгаа хадгалах
       tags:
       - parcels
   /permissions:
@@ -2404,6 +3385,11 @@ paths:
         name: code
         required: true
         type: string
+      - description: 1/true бол хилийн геометрийг (boundary_wkt) хамт буцаана — дэлгэц
+          дээр зурахад
+        in: query
+        name: with_boundary
+        type: boolean
       produces:
       - application/json
       responses:
@@ -2651,6 +3637,95 @@ paths:
       summary: Update role
       tags:
       - Roles
+  /roles/{id}/menus:
+    get:
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Тухайн роль дээр холбогдсон цэсүүд
+      tags:
+      - menus
+    post:
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Роль дээр цэс холбох
+      tags:
+      - menus
+  /roles/{id}/menus/{menu_id}:
+    delete:
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Menu ID
+        in: path
+        name: menu_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      summary: Ролиос цэсийг салгах
+      tags:
+      - menus
+  /roles/{id}/menus/{menu_id}/permissions:
+    delete:
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Menu ID
+        in: path
+        name: menu_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      summary: Ролиос цэс болон тухайн цэсний permission-үүдийг салгах
+      tags:
+      - menus
+    put:
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Menu ID
+        in: path
+        name: menu_id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Роль + цэс дээр permission-үүд хадгалах
+      tags:
+      - menus
   /roles/{id}/permissions:
     post:
       consumes:
@@ -2710,6 +3785,64 @@ paths:
       summary: Remove permission from role
       tags:
       - Roles
+  /settings/basemap:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Суурь зургийн тохиргоог үндсэн зураг рүү буцаах
+      tags:
+      - settings
+    get:
+      description: Гараас тохируулсан суурь зураг (tile/wms/image). Тохируулаагүй
+        бол data=null — дэлгэц үндсэн суурь зургаа хэрэглэнэ.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Газрын зургийн суурь зургийн тохиргоо
+      tags:
+      - settings
+    put:
+      consumes:
+      - application/json
+      description: 'type: "xyz" (tile — {x}/{y}/{z} орлуулагчтай), "wms" (растер зураг,
+        layer нэртэй), "image" (тогтмол зураг, extent-тэй). url хоосон бол үндсэн
+        суурь зураг хэрэглэгдэнэ.'
+      parameters:
+      - description: Суурь зургийн тохиргоо
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.basemapRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: Суурь зургийн хаягийг тохируулах
+      tags:
+      - settings
   /users:
     get:
       description: Returns a paginated list of users. Requires users:read permission.
@@ -3078,7 +4211,107 @@ paths:
       summary: Get own profile
       tags:
       - Users
+  /valuation-orgs:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Үнэлгээний байгууллагын жагсаалт
+      tags:
+      - ValuationOrgs
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Үнэлгээний байгууллагын profile бүртгэх
+      tags:
+      - ValuationOrgs
+  /valuation-orgs/{id}:
+    delete:
+      parameters:
+      - description: Байгууллагын ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Үнэлгээний байгууллагыг устгах
+      tags:
+      - ValuationOrgs
+    get:
+      parameters:
+      - description: Байгууллагын ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Үнэлгээний байгууллагын profile
+      tags:
+      - ValuationOrgs
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Байгууллагын ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Үнэлгээний байгууллагын profile шинэчлэх
+      tags:
+      - ValuationOrgs
 securityDefinitions:
+  ApiKeyAuth:
+    description: Гадаад системийн түлхүүр (EXTERNAL_API_KEYS). Зөвхөн /external/*
+      гарцад.
+    in: header
+    name: X-API-Key
+    type: apiKey
   BearerAuth:
     description: Type "Bearer" followed by a space and the JWT token.
     in: header

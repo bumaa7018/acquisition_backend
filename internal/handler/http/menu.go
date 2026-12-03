@@ -30,7 +30,7 @@ func NewMenuHandler(svc service.MenuService, optionalRoleSvc ...service.RoleServ
 // List godoc
 // @Summary Системийн бүх цэс
 // @Tags menus
-// @Success 200 {object} response.SuccessResponse
+// @Success 200 {object} response.Response
 // @Router /menus [get]
 func (h *MenuHandler) List(c *gin.Context) {
 	items, err := h.svc.List(c.Request.Context())
@@ -44,7 +44,7 @@ func (h *MenuHandler) List(c *gin.Context) {
 // Mine godoc
 // @Summary Нэвтэрсэн хэрэглэгчид харагдах цэс
 // @Tags menus
-// @Success 200 {object} response.SuccessResponse
+// @Success 200 {object} response.Response
 // @Router /menus/me [get]
 func (h *MenuHandler) Mine(c *gin.Context) {
 	// Үнэлгээний байгууллагын ажилтан — цэс нь sd_menu_role (роль) БИШ, аппын
@@ -65,7 +65,7 @@ func (h *MenuHandler) Mine(c *gin.Context) {
 // @Summary Тухайн роль дээр холбогдсон цэсүүд
 // @Tags menus
 // @Param id path int true "Role ID"
-// @Success 200 {object} response.SuccessResponse
+// @Success 200 {object} response.Response
 // @Router /roles/{id}/menus [get]
 func (h *MenuHandler) ListByRole(c *gin.Context) {
 	roleID, ok := parseIDParam(c)
@@ -88,7 +88,7 @@ type attachMenuBody struct {
 // @Summary Роль дээр цэс холбох
 // @Tags menus
 // @Param id path int true "Role ID"
-// @Success 201 {object} response.SuccessResponse
+// @Success 201 {object} response.Response
 // @Router /roles/{id}/menus [post]
 func (h *MenuHandler) Attach(c *gin.Context) {
 	roleID, ok := parseIDParam(c)
@@ -116,7 +116,7 @@ type setMenuPermissionsBody struct {
 // @Tags menus
 // @Param id path int true "Role ID"
 // @Param menu_id path int true "Menu ID"
-// @Success 200 {object} response.SuccessResponse
+// @Success 200 {object} response.Response
 // @Router /roles/{id}/menus/{menu_id}/permissions [put]
 func (h *MenuHandler) SetRoleMenuPermissions(c *gin.Context) {
 	if h.roleSvc == nil {
