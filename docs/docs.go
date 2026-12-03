@@ -58,6 +58,7 @@ const docTemplate = `{
         },
         "/auth/login": {
             "post": {
+                "description": "ЗӨВХӨН authdb (sdplatform.sd_user)-ээс шалгана. Мэргэжлийн\nбайгууллага /auth/prof/login-ээр нэвтэрнэ.",
                 "consumes": [
                     "application/json"
                 ],
@@ -67,7 +68,7 @@ const docTemplate = `{
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Login",
+                "summary": "Login (дотоод хэрэглэгч)",
                 "parameters": [
                     {
                         "description": "Login credentials",
@@ -118,6 +119,52 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/prof/login": {
+            "post": {
+                "description": "ЗӨВХӨН appdb-ийн valuation_org_employee-ээс шалгана. Дотоод\nхэрэглэгч энд нэвтрэхгүй.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Login (мэргэжлийн байгууллага)",
+                "parameters": [
+                    {
+                        "description": "Login credentials",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.loginBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -315,16 +362,172 @@ const docTemplate = `{
                 "security": [
                     {
                         "BearerAuth": []
+                    },
+                    {
+                        "BearerAuth": []
                     }
                 ],
-                "description": "Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд буцаана",
+                "description": "Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд буцаана\nОн / дүүрэг / хороогоор нөхөх олговрын дүн, олгосон дүн, тоо",
+                "produces": [
+                    "application/json",
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard",
+                    "dashboard"
+                ],
+                "summary": "Санхүүгийн хяналтын самбарын нэгтгэл",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Он (олон удаа)",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Дүүрэг/сум",
+                        "name": "au2_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хороо/баг",
+                        "name": "au3_code",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/dashboard/decision-funding": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Санхүүжилтийн ОНООР: төлөвлөсөн санхүүжилт, захирамж гарсан\n(олгогдсон / хүлээгдэж буй) ба захирамжийн төсөлд байгаа олговор.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "dashboard"
                 ],
-                "summary": "Дашбоардын нийлмэл мэдээлэл",
+                "summary": "Захирамж ба санхүүжилтийн нэгтгэл",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Санхүүжилтийн он (олон удаа)",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Чөлөөлөлт",
+                        "name": "acquisition_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Төлөвлөгөөний код",
+                        "name": "plan_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Ерөнхий ангилал",
+                        "name": "general_category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Дэд ангилал",
+                        "name": "sub_category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Сум/дүүрэг",
+                        "name": "au2_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хариуцсан ажилтан",
+                        "name": "assigned_user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/dashboard/finance": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Чөлөөлөлт, нэгж талбарын төлөв, тайлан, бүх нэгж талбарыг нэг хүсэлтэд буцаана\nОн / дүүрэг / хороогоор нөхөх олговрын дүн, олгосон дүн, тоо",
+                "produces": [
+                    "application/json",
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard",
+                    "dashboard"
+                ],
+                "summary": "Санхүүгийн хяналтын самбарын нэгтгэл",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Он (олон удаа)",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Дүүрэг/сум",
+                        "name": "au2_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хороо/баг",
+                        "name": "au3_code",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -390,6 +593,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Хугацаа (он)",
                         "name": "duration_year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Санхүүжилтийн он — нэгтгэл мөн тэр оных",
+                        "name": "funding_year",
                         "in": "query"
                     },
                     {
@@ -569,9 +778,9 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Захирамжийн дугаар болон огноог бөглөж баталгаажуулна. Үүнээс хойш өөрчлөлт орохгүй.",
+                "description": "Захирамжийн дугаар, огноо болон хавсралт файлыг (PDF, заавал) авч баталгаажуулна. Үүнээс хойш өөрчлөлт орохгүй.\nХавсралт нь «Захирамж» төрлөөр захирамжид холбогдсон бүх нэгж талбарын хавсралт болно.",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -586,6 +795,33 @@ const docTemplate = `{
                         "description": "Захирамжийн төслийн ID",
                         "name": "id",
                         "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Захирамжийн дугаар",
+                        "name": "decree_number",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Захирамжийн огноо (YYYY-MM-DD)",
+                        "name": "decision_date",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Тайлбар",
+                        "name": "note",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Захирамжийн хавсралт (PDF)",
+                        "name": "file",
+                        "in": "formData",
                         "required": true
                     }
                 ],
@@ -927,6 +1163,139 @@ const docTemplate = `{
                 }
             }
         },
+        "/external/compensations": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Чөлөөлсөн газрын нөхөх олговрын ҮНДСЭН үнэлгээний мэдээлэл (дэлгэцийн тайлантай ижил тоо).\nНЭВТРЭЛТ: JWT БИШ, ` + "`" + `X-API-Key` + "`" + ` толгой (эсвэл ` + "`" + `Authorization: Bearer \u003cтүлхүүр\u003e` + "`" + `). Түлхүүрийг серверийн .env-ийн EXTERNAL_API_KEYS=нэр:түлхүүр,нэр2:түлхүүр2 хэлбэрээр бүртгэнэ (` + "`" + `openssl rand -hex 32` + "`" + `). Түлхүүр тохируулаагүй бол 503, буруу бол 401, нэг IP-ээс минутад 120-аас олон хүсэлт бол 429.\nШҮҮЛТҮҮР: parcel_id, plan_parcel_id, plan_code, acquisition_id-ийн ХАМГИЙН БАГАДАА НЭГИЙГ заавал өгнө (эс бөгөөс 400). parcel_id нь тухайлсан нэгж талбар; plan_parcel_id нь чөлөөлөлтийн төлөвлөгөөний нэгж талбараар үүссэн бүх нэгж талбар; plan_code нь төлөвлөгөөний дугаар (яг таарал); acquisition_id нь тодорхой чөлөөлөлт. year-ээр төлөв өөрчлөгдсөн оноор нарийвчилна (олон удаа эсвэл таслалаар). page, page_size (анхдагч 50, дээд тал 200) хуудаслана.\nХАРИУ: data.summary нь хуудаслалтаас хамаарахгүй, шүүлтэд таарсан БҮХ мөрийн нэгтгэл (чөлөөлөлт, нэгж талбарын тоо, талбай, нөхөх олговрын нийт дүн, төлөвийн тоолол). data.parcels нь тухайн хуудасны мөрүүд. Хөндлөнгийн болон МИКА-гийн зэрэгцээ үнэлгээ, баримт бичиг гадагш гарахгүй.\nЖИШЭЭ: curl -H \"X-API-Key: $KEY\" \"http://HOST/api/v1/external/compensations?plan_code=2026-04-011-9878\u0026page=1\u0026page_size=200\"",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "external"
+                ],
+                "summary": "Нөхөх олговрын мэдээлэл (гадаад систем)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын дугаар",
+                        "name": "parcel_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Чөлөөлөлтийн төлөвлөгөөний нэгж талбарын дугаар",
+                        "name": "plan_parcel_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Төлөвлөгөөний дугаар (яг таарал)",
+                        "name": "plan_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Чөлөөлөлтийн ID (UUID); дээрх шүүлтүүртэй хамт эсвэл ганцаараа",
+                        "name": "acquisition_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Төлөв өөрчлөгдсөн он (олон удаа эсвэл таслалаар зааж болно)",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Хуудас (1-ээс)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Хуудасны хэмжээ (анхдагч 50, дээд тал 200)",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Шүүлтүүр заагаагүй эсвэл acquisition_id UUID биш",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Түлхүүр байхгүй эсвэл буруу",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Хүсэлтийн хязгаар хэтэрсэн",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "503": {
+                        "description": "Сервер дээр EXTERNAL_API_KEYS тохируулаагүй",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/files/authorize": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "frontend-ийн /api/files proxy энэ маршрутаар объект тус бүрийн эрхийг шалгана",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Файлын объектод хандах эрхийг шалгах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Объектын түлхүүр (namespace/owner_id/нэр)",
+                        "name": "key",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/funding-sources": {
             "get": {
                 "security": [
@@ -1120,7 +1489,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "plan_code-аар төлөвлөгөөг secondary DB-аас хайж, shapefile шалгаад чөлөөлөлт үүсгэнэ.\nТалбайн хэмжээ (area_m2) нь shapefile-ийн хилээс АВТОМАТААР тооцогдоно — гараас оруулахгүй.\nНэгж талбарыг үүсгэх үед автоматаар ТАТАХГҮЙ (хил шинэчлэх эсвэл sync-ээр татагдана).",
+                "description": "plan_parcel_id-аар төлөвлөгөөг middleware-ээс татаж appdb-ийн plan хүснэгтэд хадгалаад чөлөөлөлт үүсгэнэ.\nЧөлөөлөлтийн ХИЛ нь олдсон ТӨЛӨВЛӨГӨӨНИЙ хилээс ХУУЛАГДАНА — гараас shapefile оруулахгүй.\nТөлөвлөгөөнд хил байхгүй бол 422-оор бүртгэгдэхгүй.\nТалбайн хэмжээ (area_m2) нь тэр хилээс АВТОМАТААР тооцогдоно — гараас оруулахгүй.\nНэгж талбарыг үүсгэх үед автоматаар ТАТАХГҮЙ (хил шинэчлэх эсвэл sync-ээр татагдана).\nХилийн шалгалт (биелэхгүй бол 422-оор бүртгэгдэхгүй):\nЧөлөөлөх хил нь ЗӨВХӨН нэг сум/дүүрэгт (au2) багтсан байх — дамнасан бол \"Сум/дүүрэг дамнах боломжгүй\".",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -1134,8 +1503,8 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Газар зохион байгуулалтын төлөвлөгөөний дугаар",
-                        "name": "plan_code",
+                        "description": "Төлөвлөгөөний нэгж талбарын дугаар",
+                        "name": "plan_parcel_id",
                         "in": "formData",
                         "required": true
                     },
@@ -1151,13 +1520,6 @@ const docTemplate = `{
                         "description": "Дуусах огноо (YYYY-MM-DD)",
                         "name": "end_date",
                         "in": "formData"
-                    },
-                    {
-                        "type": "file",
-                        "description": "Чөлөөлөх бүсийн хил (.shp файл)",
-                        "name": "shapefile",
-                        "in": "formData",
-                        "required": true
                     }
                 ],
                 "responses": {
@@ -1181,6 +1543,66 @@ const docTemplate = `{
                     },
                     "422": {
                         "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/districts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Тайлан/нэгж талбарын хуудасны \"Төлөвлөгөө\" ба \"Газар чөлөөлөлт\"\nсонголтуудыг дүүргэхэд зориулав. Үндсэн жагсаалт (GET\n/land-acquisitions) нь мөр тутамд нэгж талбарын COUNT(*) болон\nsdplatform join хийдэг тул dropdown-д хэрэглэвэл өгөгдөл өсөх\nтутам удааширч timeout болдог. Энд зөвхөн id, нэр, план код,\nплан нэр буцна — хуудаслалтгүй.\n\nЭрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй (роль/permission шалгахгүй).\nЖагсаалтын шүүлтүүрийг хэн ч харж болно; бодит өгөгдлийн эрх нь\nжагсаалтын endpoint-ууд дээрээ шалгагдана.\nЧөлөөлөлт бүртгэгдсэн сум/дүүргүүд (land_acquisition_au-аас\nдавхардалгүй). Дашбоард болон чөлөөлөлтийн жагсаалтын\n\"Дүүрэг\" сонголтыг дүүргэнэ.\n\nЭрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй — FilterOptions-той\nижил шалтгаанаар (шүүлтүүрийн сонголт хязгаарлагдвал хэрэглэгч\nөөрт харагдах ёстой мөрүүдээ шүүж чадахгүй болно).",
+                "produces": [
+                    "application/json",
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions",
+                    "land-acquisitions"
+                ],
+                "summary": "Шүүлтүүрийн сум/дүүргийн жагсаалт",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/filter-options": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Тайлан/нэгж талбарын хуудасны \"Төлөвлөгөө\" ба \"Газар чөлөөлөлт\"\nсонголтуудыг дүүргэхэд зориулав. Үндсэн жагсаалт (GET\n/land-acquisitions) нь мөр тутамд нэгж талбарын COUNT(*) болон\nsdplatform join хийдэг тул dropdown-д хэрэглэвэл өгөгдөл өсөх\nтутам удааширч timeout болдог. Энд зөвхөн id, нэр, план код,\nплан нэр буцна — хуудаслалтгүй.\n\nЭрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй (роль/permission шалгахгүй).\nЖагсаалтын шүүлтүүрийг хэн ч харж болно; бодит өгөгдлийн эрх нь\nжагсаалтын endpoint-ууд дээрээ шалгагдана.\nЧөлөөлөлт бүртгэгдсэн сум/дүүргүүд (land_acquisition_au-аас\nдавхардалгүй). Дашбоард болон чөлөөлөлтийн жагсаалтын\n\"Дүүрэг\" сонголтыг дүүргэнэ.\n\nЭрх: нэвтэрсэн БҮХ хэрэглэгчид нээлттэй — FilterOptions-той\nижил шалтгаанаар (шүүлтүүрийн сонголт хязгаарлагдвал хэрэглэгч\nөөрт харагдах ёстой мөрүүдээ шүүж чадахгүй болно).",
+                "produces": [
+                    "application/json",
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions",
+                    "land-acquisitions"
+                ],
+                "summary": "Шүүлтүүрийн сум/дүүргийн жагсаалт",
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -1265,7 +1687,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Геометр өөрчлөхдөө shapefile оруулна. Геометр өөрчлөгдвөл хуучин холбогдсон нэгж талбарууд хэвээр үлдэж, шинэ хилтэй давхцах дутуу нэгж талбарууд нэмэгдэнэ.",
+                "description": "ХИЛ солих ХОЁР зам (хоёуланг зэрэг өгвөл 400):\n1) plan_parcel_id — тэр дугаараар төлөвлөгөөг дахин хайж, олдсон ТӨЛӨВЛӨГӨӨНИЙ хилийг шинэ хил болгоно.\n2) shapefile — гараас (.shp) оруулсан хилээр солино. Талбайн зөрүү нь төлөвлөгөөний хилийн талбайгаас 30%-иас БАГА байх ёстой (үгүй бол 422). Төлөвлөгөөний мэдээлэл хөндөгдөхгүй.\nХил солиход ЗӨВХӨН чөлөөлөлтийн хил (талбай, сум/баг, хилийн түүх) өөрчлөгдөнө — нэгж талбарт юу ч хийгдэхгүй (ГУС-аас татахгүй, бүртгэхгүй, устгахгүй, нөлөөлөлд өртсөн хил/талбайг дахин бодохгүй). Шинэ хилээс гарах нэгж талбарыг хадгалахаас өмнө boundary-preview / boundary-outside-parcels-аар харна.\nШинэ хил дээр Create-тай ИЖИЛ шалгалт хийгдэнэ: нэг сум/дүүрэгт багтах.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -1286,8 +1708,14 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Шинэ төлөвлөгөөний дугаар (солих бол shapefile заавал)",
-                        "name": "plan_code",
+                        "description": "Төлөвлөгөөний нэгж талбарын дугаар — өгвөл хил тэр төлөвлөгөөнөөс дахин хуулагдана",
+                        "name": "plan_parcel_id",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Шинэ хилийн .shp файл (гараас хил засах)",
+                        "name": "shapefile",
                         "in": "formData"
                     },
                     {
@@ -1300,12 +1728,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Дуусах огноо (YYYY-MM-DD)",
                         "name": "end_date",
-                        "in": "formData"
-                    },
-                    {
-                        "type": "file",
-                        "description": "Шинэ хилийн .shp файл",
-                        "name": "shapefile",
                         "in": "formData"
                     }
                 ],
@@ -1342,7 +1764,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Зөвхөн статус нь NEW үед устгах боломжтой",
+                "description": "Устгалт нь SOFT delete — мөр устахгүй, \"устгасан\" гэж тэмдэглэгдэж\nбүх уншилтаас хасагдана (CASCADE-ээр холбоотой 23 хүснэгт цэвэрлэгдэхгүй).\nХязгаарлалт: 1) зөвхөн \"Шинэ\" төлөвтэй (403), 2) \"Чөлөөлсөн\" төлөвтэй\nнэгж талбартай бол устгахгүй (409), 3) баталгаажсан захирамжтай\nхолбогдсон бол устгахгүй (409). Хавсралт/дроны файлууд фонд цэвэрлэгдэнэ.",
                 "produces": [
                     "application/json"
                 ],
@@ -1371,6 +1793,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -1702,6 +2130,126 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/boundary-outside-parcels": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Өгсөн хилтэй ОГТ давхцахгүй болох бүртгэлтэй нэгж талбаруудыг (дугаар, төлөв, геометр) буцаана.\nТөлөвлөгөөний дугаараар хил солихын өмнө анхааруулга харуулахад. Юу ч хадгалахгүй, өөрчлөхгүй.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Шинэ хилээс гарах нэгж талбар (ХАДГАЛАЛГҮЙ)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LandAcquisition UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "{\\",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/boundary-preview": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": ".shp файлыг уншиж, хилийн WKT ба талбайн зөрүүг буцаана — хадгалахаас өмнө газрын зураг дээр харах, зөрүүг тоогоор мэдэхэд.\nТалбай нь нэгж талбартай ИЖИЛ аргачлалаар (public.calculate_area_utm) бодогдоно. Зөрүү хязгаараас хэтэрсэн ч энд алдаа буцахгүй — accepted=false болно.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Гараас оруулах хилийг ХАДГАЛАЛГҮЙ шалгах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LandAcquisition UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Хилийн .shp файл",
+                        "name": "shapefile",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -2234,7 +2782,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Чөлөөлөлтийн хилээр дундын сервисийн /parcels/by/acquisition-ыг дуудаж,\nдавхцах нэгж талбарын ДУГААРУУДЫГ авч бүртгэнэ. Дэлгэрэнгүй мэдээлэл\nЭНД татагдахгүй — дараа нь дугаар тус бүрээр\n/land-acquisitions/{id}/parcels/{parcel_id}/sync дуудна.\nДугаар бүрийг бүртгэхийн өмнө байгаа эсэхийг шалгах тул давхардал үүсэхгүй.",
+                "description": "Чөлөөлөлтийн хилээр дундын сервисийн /parcels/by/acquisition-ыг 100-ийн\nБАГЦААР дуудаж (250 талбар = 3 хүсэлт), давхцах нэгж талбаруудыг\nбүртгэлийн баганатайгаа (геометр, талбай, зориулалт, хаяг, эрхийн\nхугацаа) хамт бүртгэнэ. ЭРХ ЗҮЙН дэлгэрэнгүй (хүсэлт, шийдвэр, гэрээ,\nулсын бүртгэл, эзэмшигч) ЭНД татагдахгүй — дараа нь дугаар тус бүрээр\n/land-acquisitions/{id}/parcels/{parcel_id}/sync дуудна.\nДугаар бүрийг бүртгэхийн өмнө байгаа эсэхийг шалгах тул давхардал үүсэхгүй.",
                 "produces": [
                     "application/json"
                 ],
@@ -2372,6 +2920,103 @@ const docTemplate = `{
                         "schema": {
                             "type": "object"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/parcels/{parcel_id}/estimated-value": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "value өгөөгүй бол хадгалсан суурь төлбөр, өртсөн талбайгаар сервер тооцно (confidence_percent — итгэлцүүр; ӨМЧЛӨХ эрхийн газарт хэрэглэгдэхгүй). value=null бол үнэлгээг арилгана.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Нэгж талбарын ТӨСӨӨЛЛИЙН үнэлгээ хадгалах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LandAcquisition UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын UUID",
+                        "name": "parcel_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/parcels/{parcel_id}/estimated-value/history": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Өөрчлөлт бүр (тооцоолол ба арилгалт) хавсралттайгаа, шинэ мөрөөс хуучин руу",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Нэгж талбарын ТӨСӨӨЛЛИЙН үнэлгээний өөрчлөлтийн түүх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LandAcquisition UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын UUID",
+                        "name": "parcel_id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -2690,6 +3335,112 @@ const docTemplate = `{
                 }
             }
         },
+        "/land-acquisitions/{id}/parcels/{parcel_id}/sync/holders": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Хадгалагдсан app_no-гоор иргэн/хуулийн этгээдийн мэдээллийг ГУС-аас татна.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Нэгж талбарын эзэмшигчдийг татах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LandAcquisition UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын дугаар",
+                        "name": "parcel_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "422": {
+                        "description": "app_no байхгүй — эхлээд /sync",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/parcels/{parcel_id}/sync/ownership": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "ХУР (XYP) гарцаас нэгж талбарын дугаараар өмчлөгчид ба өмчлөлийн түүхийг татаж хадгална. Нэгж талбарын мөрүүд БҮХЭЛДЭЭ орлуулагдана.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "УБЕГ-ийн газар өмчлөлийн бүртгэл татах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Газар чөлөөлөлтийн ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын дугаар (код)",
+                        "name": "parcel_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/land-acquisitions/{id}/parcels/{parcel_id}/valuation": {
             "patch": {
                 "security": [
@@ -2771,6 +3522,152 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/land-acquisitions/{id}/socio-survey": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Чөлөөлөлтөд бүртгэсэн судалгааны дүн (зөвшөөрсөн/татгалзсан тоо, тайлбар, PDF). Бүртгэл ороогүй бол data=null.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Нийгэм, эдийн засгийн судалгааны бүртгэл",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Газар чөлөөлөлтийн ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Зөвшөөрсөн/татгалзсан тоо, тайлбар ба судалгааны PDF-ийг хадгална. Чөлөөлөлтөд НЭГ бүртгэл байх ба дахин оруулахад орлогдоно. Файл нь ЗӨВХӨН PDF; олон файлыг frontend нэг PDF болгож нэгтгэж илгээнэ.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "land-acquisitions"
+                ],
+                "summary": "Нийгэм, эдийн засгийн судалгааны мэдээлэл оруулах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Газар чөлөөлөлтийн ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Зөвшөөрсөн тоо",
+                        "name": "agreed_count",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Татгалзсан тоо",
+                        "name": "rejected_count",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Тайлбар",
+                        "name": "note",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Судалгааны файл (PDF)",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/menus": {
+            "get": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Системийн бүх цэс",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/menus/me": {
+            "get": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Нэвтэрсэн хэрэглэгчид харагдах цэс",
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -2905,6 +3802,98 @@ const docTemplate = `{
                 }
             }
         },
+        "/parcel-surveys": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcel-surveys"
+                ],
+                "summary": "Чөлөөлөгдсөн газрын судалгааны жагсаалт",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Чөлөөлөлтийн ID",
+                        "name": "acquisition_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын дугаар (ILIKE)",
+                        "name": "parcel_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "true: бөглөсөн, false: хоосон",
+                        "name": "answered",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Хуудас (default: 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Хуудасны хэмжээ (default: 20, max: 200)",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.PaginatedResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/parcel-surveys/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcel-surveys"
+                ],
+                "summary": "Чөлөөлөгдсөн газрын судалгааны дүн (статистик)",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Чөлөөлөлтийн ID (давтан өгч болно)",
+                        "name": "acquisition_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/parcels": {
             "get": {
                 "security": [
@@ -2975,9 +3964,27 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "integer",
+                        "description": "Чөлөөлөлтийн ерөнхий ангилал",
+                        "name": "general_category_id",
+                        "in": "query"
+                    },
+                    {
                         "type": "boolean",
                         "description": "Идэвхтэй захирамжид холбогдоогүй нэгж талбар",
                         "name": "unlinked_only",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Эрэмбэлэх багана (parcel_id, acquisition_name, area_m2, compensation…)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Эрэмбийн чиглэл: asc | desc",
+                        "name": "order",
                         "in": "query"
                     }
                 ],
@@ -3074,6 +4081,207 @@ const docTemplate = `{
                 }
             }
         },
+        "/parcels/{id}/emongolia-notices": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "E-Mongolia-гаар хүргүүлсэн мэдэгдлийн түүх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Мэдэгдэх хуудсын PDF-ийг иргэний регистрийн дугаараар E-Mongolia-руу илгээнэ. Гадаад холболт одоогоор МОК тул түүхэд status=\"mocked\" гэж бүртгэгдэнэ.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Мэдэгдэх хуудсыг E-Mongolia-гаар хүргүүлэх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хүлээн авагчийн регистрийн дугаар",
+                        "name": "register_no",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хүлээн авагчийн нэр",
+                        "name": "recipient_name",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Мэдэгдэх хуудас (PDF)",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/parcels/{id}/notice-emails": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Нэгж талбар дээр имэйлээр илгээсэн урьдчилан мэдэгдэх хуудсуудын түүх (шинэ нь эхэнд, огноотой).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Мэдэгдэх хуудас илгээсэн түүх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Урьдчилан мэдэгдэх хуудсын PDF-ийг хавсаргаж иргэний имэйл руу илгээнэ. Илгээлт бүр (амжилтгүй нь ч) түүхэд бүртгэгдэнэ.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Мэдэгдэх хуудсыг имэйлээр илгээх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Хүлээн авагчийн имэйл",
+                        "name": "to",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Мэдэгдэх хуудас (PDF)",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/parcels/{id}/payments": {
             "get": {
                 "security": [
@@ -3155,6 +4363,134 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/parcels/{id}/survey": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Нэгж талбарын судалгааны дүн. Бүртгэл ороогүй бол data=null.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Чөлөөлөгдсөн газрын судалгаа",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Нэгж талбарт НЭГ бүртгэл — дахин хадгалахад орлогдоно. Тоон хариулт 1..999, relocation_type: ger_district | apartment.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Чөлөөлөгдсөн газрын судалгаа хадгалах",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Судалгааны хариулт",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.parcelSurveyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Бүртгэл нэгж талбартайгаа үлдэж, хариултууд хоосорно.",
+                "tags": [
+                    "parcels"
+                ],
+                "summary": "Чөлөөлөгдсөн газрын судалгааны хариултыг цэвэрлэх",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Нэгж талбарын ID (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -3363,6 +4699,12 @@ const docTemplate = `{
                         "name": "code",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "1/true бол хилийн геометрийг (boundary_wkt) хамт буцаана — дэлгэц дээр зурахад",
+                        "name": "with_boundary",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3749,6 +5091,142 @@ const docTemplate = `{
                 }
             }
         },
+        "/roles/{id}/menus": {
+            "get": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Тухайн роль дээр холбогдсон цэсүүд",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Роль дээр цэс холбох",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/roles/{id}/menus/{menu_id}": {
+            "delete": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Ролиос цэсийг салгах",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Menu ID",
+                        "name": "menu_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/roles/{id}/menus/{menu_id}/permissions": {
+            "put": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Роль + цэс дээр permission-үүд хадгалах",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Menu ID",
+                        "name": "menu_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "menus"
+                ],
+                "summary": "Ролиос цэс болон тухайн цэсний permission-үүдийг салгах",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Menu ID",
+                        "name": "menu_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/roles/{id}/permissions": {
             "post": {
                 "security": [
@@ -3836,6 +5314,96 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/settings/basemap": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Гараас тохируулсан суурь зураг (tile/wms/image). Тохируулаагүй бол data=null — дэлгэц үндсэн суурь зургаа хэрэглэнэ.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Газрын зургийн суурь зургийн тохиргоо",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "type: \"xyz\" (tile — {x}/{y}/{z} орлуулагчтай), \"wms\" (растер зураг, layer нэртэй), \"image\" (тогтмол зураг, extent-тэй). url хоосон бол үндсэн суурь зураг хэрэглэгдэнэ.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Суурь зургийн хаягийг тохируулах",
+                "parameters": [
+                    {
+                        "description": "Суурь зургийн тохиргоо",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.basemapRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Суурь зургийн тохиргоог үндсэн зураг рүү буцаах",
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -4428,6 +5996,158 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/valuation-orgs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ValuationOrgs"
+                ],
+                "summary": "Үнэлгээний байгууллагын жагсаалт",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ValuationOrgs"
+                ],
+                "summary": "Үнэлгээний байгууллагын profile бүртгэх",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/valuation-orgs/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ValuationOrgs"
+                ],
+                "summary": "Үнэлгээний байгууллагын profile",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Байгууллагын ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ValuationOrgs"
+                ],
+                "summary": "Үнэлгээний байгууллагын profile шинэчлэх",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Байгууллагын ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ValuationOrgs"
+                ],
+                "summary": "Үнэлгээний байгууллагыг устгах",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Байгууллагын ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -4440,12 +6160,20 @@ const docTemplate = `{
                 "existing": {
                     "type": "integer"
                 },
+                "overlapping_parcels": {
+                    "description": "OverlappingParcels — БАЙРШЛААР давхардсан нэгж талбарын тоо. 0-ээс их бол\n\"Хээрийн судалгаа\" төлөв рүү шилжих боломжгүй.",
+                    "type": "integer"
+                },
                 "parcel_ids": {
                     "description": "Энэ чөлөөлөлтөд бүртгэлтэй болсон дугаарууд (created + existing)",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "removed_outside": {
+                    "description": "RemovedOutside — чөлөөлөх ХИЛД БАГТААГҮЙ тул хасагдсан нэгж талбарын тоо\n(зөвхөн \"Шинэ\" төлөвт автоматаар хасагдана).",
+                    "type": "integer"
                 },
                 "skipped": {
                     "type": "integer"
@@ -4470,6 +6198,38 @@ const docTemplate = `{
                 "role_id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "http.basemapRequest": {
+            "type": "object",
+            "properties": {
+                "attribution": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "extent": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                },
+                "layer": {
+                    "type": "string"
+                },
+                "max_zoom": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
                 }
             }
         },
@@ -4662,6 +6422,29 @@ const docTemplate = `{
                 }
             }
         },
+        "http.parcelSurveyRequest": {
+            "type": "object",
+            "properties": {
+                "chimney_count": {
+                    "type": "integer"
+                },
+                "cohabitant_count": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "relocation_address": {
+                    "type": "string"
+                },
+                "relocation_type": {
+                    "type": "string"
+                },
+                "toilet_count": {
+                    "type": "integer"
+                }
+            }
+        },
         "http.permissionResponse": {
             "type": "object",
             "properties": {
@@ -4825,6 +6608,12 @@ const docTemplate = `{
         }
     },
     "securityDefinitions": {
+        "ApiKeyAuth": {
+            "description": "Гадаад системийн түлхүүр (EXTERNAL_API_KEYS). Зөвхөн /external/* гарцад.",
+            "type": "apiKey",
+            "name": "X-API-Key",
+            "in": "header"
+        },
         "BearerAuth": {
             "description": "Type \"Bearer\" followed by a space and the JWT token.",
             "type": "apiKey",
