@@ -138,11 +138,6 @@ func runMigration(path, dsn, label string) error {
 }
 
 func ensureAuthSchema(dsn string) error {
-	sqlBytes, err := os.ReadFile("migrations/auth/000001_authdb_schema.up.sql")
-	if err != nil {
-		return err
-	}
-
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return err
@@ -158,6 +153,27 @@ func ensureAuthSchema(dsn string) error {
 	}
 	defer db.Close()
 
+	// Жинхэнэ sdplatform (ГУС) сан аль хэдийн бүтэцтэй бол DDL огт ажиллуулахгүй.
+	// CREATE SCHEMA/TABLE ... IF NOT EXISTS нь объект байсан ч эхлээд CREATE эрхийг
+	// шалгадаг тул тэр санд CREATE эрхгүй хэрэглэгч "permission denied for
+	// database" гэж унадаг. to_regclass нь зөвхөн унших эрх шаардана.
+	var present bool
+	if err := db.QueryRow(ctx, `
+		SELECT to_regclass('sdplatform.sd_user') IS NOT NULL
+		   AND to_regclass('sdplatform.sd_system') IS NOT NULL
+		   AND to_regclass('base.bs_person') IS NOT NULL`,
+	).Scan(&present); err != nil {
+		return err
+	}
+	if present {
+		slog.Info("auth schema already present, DDL skipped")
+		return nil
+	}
+
+	sqlBytes, err := os.ReadFile("migrations/auth/000001_authdb_schema.up.sql")
+	if err != nil {
+		return err
+	}
 	if _, err := db.Exec(ctx, string(sqlBytes)); err != nil {
 		return err
 	}
