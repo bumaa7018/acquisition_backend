@@ -75,6 +75,98 @@ func TestUserService_Create_DuplicateUsername(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrAlreadyExists)
 }
 
+// Нэвтрэх нэр одоо байгаа, энэ системд ролигүй (өөр системийн, идэвхгүй ч байж
+// болно) хэрэглэгчийнх: шинээр ҮҮСГЭХГҮЙ (Create дуудагдахгүй — mock-д
+// тохируулаагүй тул дуудвал panic), харин тэр хэрэглэгчийг холбоно.
+func TestUserService_Create_LinkExistingByUsername(t *testing.T) {
+	repo := &mocks.MockUserRepository{}
+	existing := &domain.User{ID: domain.ID(7), Username: "sys9user", Password: "hash-of-other-system", IsActive: false}
+	repo.On("GetByUsername", context.Background(), "sys9user").Return(existing, nil)
+	repo.On("HasSystemAccess", context.Background(), existing.ID).Return(false, nil)
+
+	svc := service.NewUserService(repo)
+	user, err := svc.Create(context.Background(), service.CreateUserRequest{
+		Username: "sys9user", LinkExisting: true, RoleCount: 1,
+	})
+
+	require.NoError(t, err)
+	assert.True(t, user.Linked)
+	assert.Equal(t, domain.ID(7), user.ID)
+	assert.False(t, user.IsActive) // идэвхжүүлэлт handler-т, роль олгосны дараа
+	assert.Empty(t, user.Password)
+	repo.AssertNotCalled(t, "Create", context.Background(), mock_any_user())
+	repo.AssertExpectations(t)
+}
+
+func TestUserService_Create_LinkExistingNotFound(t *testing.T) {
+	repo := &mocks.MockUserRepository{}
+	repo.On("GetByUsername", context.Background(), "nobody").Return(nil, domain.ErrNotFound)
+
+	svc := service.NewUserService(repo)
+	_, err := svc.Create(context.Background(), service.CreateUserRequest{Username: "nobody", LinkExisting: true, RoleCount: 1})
+
+	assert.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+// Энэ системийн ролитой бол давхардал.
+func TestUserService_Create_LinkExistingAlreadyMember(t *testing.T) {
+	repo := &mocks.MockUserRepository{}
+	existing := &domain.User{ID: domain.ID(8), Username: "member"}
+	repo.On("GetByUsername", context.Background(), "member").Return(existing, nil)
+	repo.On("HasSystemAccess", context.Background(), existing.ID).Return(true, nil)
+
+	svc := service.NewUserService(repo)
+	_, err := svc.Create(context.Background(), service.CreateUserRequest{Username: "member", LinkExisting: true, RoleCount: 1})
+
+	assert.ErrorIs(t, err, domain.ErrAlreadyExists)
+}
+
+// Роль олгохгүй бол холбох нь хоосон үйлдэл тул татгалзана.
+func TestUserService_Create_LinkExistingRequiresRole(t *testing.T) {
+	repo := &mocks.MockUserRepository{}
+	existing := &domain.User{ID: domain.ID(9), Username: "sys9user"}
+	repo.On("GetByUsername", context.Background(), "sys9user").Return(existing, nil)
+	repo.On("HasSystemAccess", context.Background(), existing.ID).Return(false, nil)
+
+	svc := service.NewUserService(repo)
+	_, err := svc.Create(context.Background(), service.CreateUserRequest{Username: "sys9user", LinkExisting: true, RoleCount: 0})
+
+	assert.ErrorIs(t, err, domain.ErrInvalidInput)
+}
+
+// Хэлтсийн дарга өөр хэлтсийн (эсвэл хэлтэсгүй) хэрэглэгчийг холбохгүй.
+func TestUserService_Create_LinkExistingDepartmentScope(t *testing.T) {
+	mine, other := domain.ID(1), domain.ID(2)
+	cases := []struct {
+		name string
+		dept *domain.ID
+		ok   bool
+	}{
+		{"өөрийн хэлтэс", &mine, true},
+		{"өөр хэлтэс", &other, false},
+		{"хэлтэсгүй", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mocks.MockUserRepository{}
+			existing := &domain.User{ID: domain.ID(5), Username: "u"}
+			repo.On("GetByUsername", context.Background(), "u").Return(existing, nil)
+			repo.On("HasSystemAccess", context.Background(), existing.ID).Return(false, nil)
+			repo.On("DepartmentIDForUser", context.Background(), existing.ID).Return(tc.dept, nil)
+
+			svc := service.NewUserService(repo)
+			_, err := svc.Create(context.Background(), service.CreateUserRequest{
+				Username: "u", LinkExisting: true, RoleCount: 1, ScopeDepartmentID: &mine,
+			})
+			if tc.ok {
+				require.NoError(t, err)
+			} else {
+				assert.ErrorIs(t, err, domain.ErrOutsideDepartment)
+			}
+		})
+	}
+}
+
 func TestUserService_Delete_Success(t *testing.T) {
 	repo := &mocks.MockUserRepository{}
 	id := domain.ID(4)

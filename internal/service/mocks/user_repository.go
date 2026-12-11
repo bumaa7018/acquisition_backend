@@ -85,6 +85,15 @@ func (m *MockUserRepository) GetByEmployeeID(ctx context.Context, employeeID dom
 	return args.Get(0).(*domain.User), args.Error(1)
 }
 
+func (m *MockUserRepository) SetActive(ctx context.Context, userID domain.ID, active bool) error {
+	return m.Called(ctx, userID, active).Error(0)
+}
+
+func (m *MockUserRepository) HasSystemAccess(ctx context.Context, userID domain.ID) (bool, error) {
+	args := m.Called(ctx, userID)
+	return args.Bool(0), args.Error(1)
+}
+
 // OrgIDForUser — токен үүсгэх бүрд дуудагдана. Тестүүд ихэвчлэн тохируулдаггүй
 // тул хүлээлт тавиагүй үед nil (харьяалалгүй) буцаана.
 func (m *MockUserRepository) OrgIDForUser(ctx context.Context, userID domain.ID) (*domain.ID, error) {

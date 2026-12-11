@@ -271,9 +271,9 @@ func (h *UserHandler) GetByID(c *gin.Context) {
 // @Router       /users [post]
 func (h *UserHandler) Create(c *gin.Context) {
 	var req struct {
-		Username   string        `json:"username" validate:"required"`
+		Username   string        `json:"username"`
 		Email      string        `json:"email"`
-		Password   string        `json:"password" validate:"required,min=8"`
+		Password   string        `json:"password"`
 		FirstName  string        `json:"first_name"`
 		LastName   string        `json:"last_name"`
 		Position   string        `json:"position"`
@@ -281,12 +281,12 @@ func (h *UserHandler) Create(c *gin.Context) {
 		Employee   *employeeBody `json:"employee"`
 		IsActive   *bool         `json:"is_active"`
 		RoleIDs    []string      `json:"role_ids"`
+		// LinkExisting — нэвтрэх нэр нь одоо байгаа (өөр системийн) хэрэглэгчийнх:
+		// шинээр үүсгэхгүй, зөвхөн энэ системд холбож роль, идэвхтэй эсэхийг
+		// тохируулна. Нууц үг, ажилтан шаардахгүй.
+		LinkExisting bool `json:"link_existing"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.AbortValidation(c, err)
-		return
-	}
-	if err := h.validate.Struct(req); err != nil {
 		response.AbortValidation(c, err)
 		return
 	}
@@ -299,6 +299,23 @@ func (h *UserHandler) Create(c *gin.Context) {
 			return
 		}
 		employeeID = &id
+	}
+
+	// Нэвтрэх нэр үргэлж заавал. Нууц үг зөвхөн ШИНЭ хэрэглэгчид (одоо байгаа
+	// хэрэглэгчийг холбохдоо хэрэглэгчийн өөрийн нууц үг хэвээр).
+	if req.LinkExisting {
+		if err := h.validate.Struct(struct {
+			Username string `validate:"required"`
+		}{req.Username}); err != nil {
+			response.AbortValidation(c, err)
+			return
+		}
+	} else if err := h.validate.Struct(struct {
+		Username string `validate:"required"`
+		Password string `validate:"required,min=8"`
+	}{req.Username, req.Password}); err != nil {
+		response.AbortValidation(c, err)
+		return
 	}
 
 	// Ролиудыг хэрэглэгч үүсгэхээс ӨМНӨ шалгана — эрхгүй роль дурдсан хүсэлт
@@ -364,6 +381,9 @@ func (h *UserHandler) Create(c *gin.Context) {
 		EmployeeID: employeeID,
 		Employee:   employeeReq,
 		IsActive:   req.IsActive,
+		RoleCount:  len(roles),
+
+		LinkExisting: req.LinkExisting,
 
 		RequireDepartment: !grantsAdmin,
 		ScopeDepartmentID: scopeDept,
@@ -379,7 +399,66 @@ func (h *UserHandler) Create(c *gin.Context) {
 		}
 		user.Roles = append(user.Roles, *role)
 	}
+	// Одоо байгаа хэрэглэгчид шинэ роль олгосон: идэвхтэй эсэхийг (өөр системд
+	// идэвхгүй байсан ч) роль амжилттай олгогдсоны ДАРАА тохируулж, роль JWT-д
+	// агуулагддаг тул одоогийн токенуудыг хүчингүй болгоно.
+	if user.Linked {
+		if req.IsActive != nil && *req.IsActive != user.IsActive {
+			if err := h.userSvc.SetActive(c.Request.Context(), user.ID, *req.IsActive); err != nil {
+				response.Error(c, err)
+				return
+			}
+			user.IsActive = *req.IsActive
+		}
+		if err := h.userSvc.InvalidateSessions(c.Request.Context(), user.ID); err != nil {
+			response.Error(c, err)
+			return
+		}
+	}
 	response.Created(c, user)
+}
+
+// Lookup godoc
+// @Summary      Look up an existing account by username
+// @Description  Finds a (possibly other-system, possibly inactive) account by exact username so it can be linked to this system. Requires users:create permission.
+// @Tags         Users
+// @Security     BearerAuth
+// @Produce      json
+// @Param        username query string true "Username"
+// @Router       /users/lookup [get]
+func (h *UserHandler) Lookup(c *gin.Context) {
+	username := strings.TrimSpace(c.Query("username"))
+	if username == "" {
+		response.Abort(c, http.StatusBadRequest, i18n.ErrInvalidInput)
+		return
+	}
+	user, member, err := h.userSvc.LookupAccount(c.Request.Context(), username)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	if user == nil {
+		response.OK(c, gin.H{"exists": false})
+		return
+	}
+	// Хэлтсийн дарга: өөрийн хэлтсийнх биш бүртгэлийн дэлгэрэнгүйг харуулахгүй
+	// (зөвхөн "байна, холбох боломжгүй").
+	linkable := !member
+	if linkable && !middleware.IsSystemAdmin(c) {
+		linkable = h.ensureSameDepartment(c, user.ID) == nil
+	}
+	out := gin.H{"exists": true, "is_member": member, "linkable": linkable}
+	if linkable || middleware.IsSystemAdmin(c) {
+		out["user"] = gin.H{
+			"id":         user.ID,
+			"username":   user.Username,
+			"first_name": user.FirstName,
+			"last_name":  user.LastName,
+			"email":      user.Email,
+			"is_active":  user.IsActive,
+		}
+	}
+	response.OK(c, out)
 }
 
 // Update godoc

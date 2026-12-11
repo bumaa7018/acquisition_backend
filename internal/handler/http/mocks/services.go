@@ -1083,6 +1083,16 @@ func (m *MockUserService) EnsureSystemAdminSlot(ctx context.Context, userID *dom
 	return args.Error(0)
 }
 
+func (m *MockUserService) LookupAccount(ctx context.Context, username string) (*domain.User, bool, error) {
+	args := m.Called(ctx, username)
+	u, _ := args.Get(0).(*domain.User)
+	return u, args.Bool(1), args.Error(2)
+}
+
+func (m *MockUserService) SetActive(ctx context.Context, id domain.ID, active bool) error {
+	return m.Called(ctx, id, active).Error(0)
+}
+
 type MockRoleService struct{ mock.Mock }
 
 func (m *MockRoleService) List(ctx context.Context) ([]*domain.Role, error) {
