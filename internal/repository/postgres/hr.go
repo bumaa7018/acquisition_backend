@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"acquisition_backend/internal/domain"
@@ -30,6 +31,32 @@ import (
 
 type HRRepo struct {
 	db *pgxpool.Pool
+
+	orgNameOnce sync.Once
+	orgNameCol  string
+}
+
+// orgNameExpr — sd_organization-ийн нэр (alias "o"). Өөрийн authdb-д багана нь
+// "name", ГУС-ийн жинхэнэ sdplatform санд "land_office_name" тул аль нь ч
+// байсан ажиллахаар to_jsonb(o)-оор уншина: байхгүй баганыг нэрлэхгүй учир
+// "column o.name does not exist" гэж унахгүй.
+const orgNameExpr = `COALESCE(to_jsonb(o)->>'land_office_name', to_jsonb(o)->>'name', '')`
+
+// orgNameColumn — sd_organization-ийн нэрийн баганын БОДИТ нэр (бичих
+// query-д хэрэгтэй). Нэг удаа information_schema-аас уншиж хадгална.
+func (r *HRRepo) orgNameColumn(ctx context.Context) string {
+	r.orgNameOnce.Do(func() {
+		r.orgNameCol = "name"
+		var has bool
+		if err := r.db.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = 'sdplatform' AND table_name = 'sd_organization'
+				  AND column_name = 'land_office_name')`).Scan(&has); err == nil && has {
+			r.orgNameCol = "land_office_name"
+		}
+	})
+	return r.orgNameCol
 }
 
 func NewHRRepo(db *pgxpool.Pool) *HRRepo {
@@ -100,7 +127,7 @@ func (r *HRRepo) ListOrganizations(ctx context.Context, f domain.HRFilter) ([]*d
 	arg := 1
 	where := ""
 	if f.Search != "" {
-		where = fmt.Sprintf("WHERE o.name ILIKE $%d", arg)
+		where = fmt.Sprintf("WHERE "+orgNameExpr+" ILIKE $%d", arg)
 		args = append(args, "%"+f.Search+"%")
 		arg++
 	}
@@ -110,7 +137,7 @@ func (r *HRRepo) ListOrganizations(ctx context.Context, f domain.HRFilter) ([]*d
 	}
 	args = append(args, f.PageSize, (f.Page-1)*f.PageSize)
 	rows, err := r.db.Query(ctx, fmt.Sprintf(
-		`SELECT o.id, COALESCE(o.name, '') FROM sdplatform.sd_organization o %s ORDER BY o.name LIMIT $%d OFFSET $%d`,
+		`SELECT o.id, `+orgNameExpr+` FROM sdplatform.sd_organization o %s ORDER BY `+orgNameExpr+` LIMIT $%d OFFSET $%d`,
 		where, arg, arg+1), args...)
 	if err != nil {
 		return nil, 0, err
@@ -129,13 +156,14 @@ func (r *HRRepo) ListOrganizations(ctx context.Context, f domain.HRFilter) ([]*d
 
 func (r *HRRepo) GetOrganizationByID(ctx context.Context, id domain.ID) (*domain.Organization, error) {
 	o := &domain.Organization{}
-	err := r.db.QueryRow(ctx, `SELECT o.id, COALESCE(o.name, '') FROM sdplatform.sd_organization o WHERE o.id=$1`, id).
+	err := r.db.QueryRow(ctx, `SELECT o.id, `+orgNameExpr+` FROM sdplatform.sd_organization o WHERE o.id=$1`, id).
 		Scan(&o.ID, &o.Name)
 	return o, mapHRError(err)
 }
 
 func (r *HRRepo) CreateOrganization(ctx context.Context, o *domain.Organization) error {
-	dup, err := hrExists(ctx, r.db, `SELECT EXISTS(SELECT 1 FROM sdplatform.sd_organization WHERE name = LEFT($1, 250))`, o.Name)
+	col := r.orgNameColumn(ctx)
+	dup, err := hrExists(ctx, r.db, `SELECT EXISTS(SELECT 1 FROM sdplatform.sd_organization WHERE `+col+` = LEFT($1, 250))`, o.Name)
 	if err != nil {
 		return err
 	}
@@ -143,20 +171,21 @@ func (r *HRRepo) CreateOrganization(ctx context.Context, o *domain.Organization)
 		return domain.ErrAlreadyExists
 	}
 	err = r.db.QueryRow(ctx,
-		`INSERT INTO sdplatform.sd_organization (name) VALUES (LEFT($1, 250)) RETURNING id`, o.Name).Scan(&o.ID)
+		`INSERT INTO sdplatform.sd_organization (`+col+`) VALUES (LEFT($1, 250)) RETURNING id`, o.Name).Scan(&o.ID)
 	return mapHRInsertError(err)
 }
 
 func (r *HRRepo) UpdateOrganization(ctx context.Context, o *domain.Organization) error {
+	col := r.orgNameColumn(ctx)
 	dup, err := hrExists(ctx, r.db,
-		`SELECT EXISTS(SELECT 1 FROM sdplatform.sd_organization WHERE name = LEFT($1, 250) AND id <> $2)`, o.Name, o.ID)
+		`SELECT EXISTS(SELECT 1 FROM sdplatform.sd_organization WHERE `+col+` = LEFT($1, 250) AND id <> $2)`, o.Name, o.ID)
 	if err != nil {
 		return err
 	}
 	if dup {
 		return domain.ErrAlreadyExists
 	}
-	res, err := r.db.Exec(ctx, `UPDATE sdplatform.sd_organization SET name = LEFT($1, 250) WHERE id = $2`, o.Name, o.ID)
+	res, err := r.db.Exec(ctx, `UPDATE sdplatform.sd_organization SET `+col+` = LEFT($1, 250) WHERE id = $2`, o.Name, o.ID)
 	if err != nil {
 		return mapHRError(err)
 	}
@@ -190,7 +219,7 @@ func (r *HRRepo) DeleteOrganization(ctx context.Context, id domain.ID) error {
 // ---------------------------------------------------------------------------
 
 const departmentSelectSQL = `
-	SELECT d.department_id, d.organization, COALESCE(o.name, ''), d.parent_id, d.code, COALESCE(d.name, ''),
+	SELECT d.department_id, d.organization, ` + orgNameExpr + `, d.parent_id, d.code, COALESCE(d.name, ''),
 	       COALESCE(d.created_at::timestamptz, NOW()), COALESCE(d.updated_at::timestamptz, NOW())` + departmentFromSQL
 
 const departmentFromSQL = `
@@ -646,7 +675,7 @@ func (r *HRRepo) DeletePerson(ctx context.Context, _ domain.ID) error {
 // ---------------------------------------------------------------------------
 
 func employeeSelectSQL() string {
-	return `SELECT e.employee_id, e.person_id, e.user_id, d.organization, COALESCE(o.name, ''),
+	return `SELECT e.employee_id, e.person_id, e.user_id, COALESCE(eu.username, ''), d.organization, ` + orgNameExpr + `,
 		e.department_id, COALESCE(d.name, ''), e.position_id, COALESCE(pos.name, ''),
 		e.email, e.mobile_phone, e.hired_date, e.terminated_date, COALESCE(e.is_active, 1) <> 0,
 		COALESCE(e.created_at::timestamptz, NOW()), COALESCE(e.updated_at::timestamptz, NOW()),
@@ -659,10 +688,11 @@ const employeeFromSQL = `
 	JOIN base.bs_person p ON p.person_id = e.person_id
 	JOIN sdplatform.hr_position pos ON pos.position_id = e.position_id
 	LEFT JOIN sdplatform.hr_department d ON d.department_id = e.department_id
-	LEFT JOIN sdplatform.sd_organization o ON o.id = d.organization`
+	LEFT JOIN sdplatform.sd_organization o ON o.id = d.organization
+	LEFT JOIN sdplatform.sd_user eu ON eu.user_id = e.user_id AND eu.deleted_at IS NULL`
 
 func scanEmployeeRow(row rowScanner, e *domain.Employee, p *domain.Person) error {
-	return row.Scan(&e.ID, &e.PersonID, &e.UserID, &e.OrganizationID, &e.OrganizationName,
+	return row.Scan(&e.ID, &e.PersonID, &e.UserID, &e.Username, &e.OrganizationID, &e.OrganizationName,
 		&e.DepartmentID, &e.DepartmentName, &e.PositionID, &e.PositionName,
 		&e.WorkEmail, &e.WorkPhone, &e.HiredAt, &e.ReleasedAt, &e.IsActive, &e.CreatedAt, &e.UpdatedAt,
 		&p.ID, &p.PersonType, &p.RegisterNo, &p.LastName, &p.FirstName, &p.LegalName,

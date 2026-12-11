@@ -22,6 +22,9 @@ type User struct {
 	UpdatedAt  time.Time  `db:"updated_at" json:"updated_at"`
 	DeletedAt  *time.Time `db:"deleted_at" json:"deleted_at,omitempty"`
 	Roles      []Role     `json:"roles,omitempty"`
+	// Linked — хэрэглэгч шинээр үүсээгүй, өөр системээс аль хэдийн бүртгэлтэй
+	// байсныг энэ системд (system 10) холбосон. Зөвхөн үүсгэх хариунд.
+	Linked bool `json:"linked,omitempty"`
 }
 
 // PasswordResetToken — энэ системийн өөрийн хүснэгт (sdplatform.password_reset_tokens).

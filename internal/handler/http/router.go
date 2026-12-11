@@ -314,6 +314,8 @@ func NewRouter(
 		{
 			users.GET("/me", userH.GetMe)
 			users.GET("", middleware.RequirePermission("users:read"), userH.List)
+			// Одоо байгаа (өөр системийн) хэрэглэгчийг нэвтрэх нэрээр хайх — холбохоос өмнө.
+			users.GET("/lookup", middleware.RequirePermission("users:create"), userH.Lookup)
 			users.GET("/:id", middleware.RequirePermission("users:read"), userH.GetByID)
 			users.POST("", middleware.RequirePermission("users:create"), userH.Create)
 			users.PUT("/:id", middleware.RequirePermission("users:update"), userH.Update)

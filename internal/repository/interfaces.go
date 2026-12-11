@@ -46,6 +46,13 @@ type UserRepository interface {
 	// идэвхжүүлэлтэд шаардлагатай) нэвтрэлтэд тохирохгүй.
 	GetActiveByLogin(ctx context.Context, login string) (*domain.User, error)
 	GetByEmployeeID(ctx context.Context, employeeID domain.ID) (*domain.User, error)
+	// HasSystemAccess — хэрэглэгч энэ системийн (system 10) ролийн аль нэгтэй
+	// эсэх. authdb нь бусад системтэй хуваалцсан тул өөр системийн хэрэглэгч
+	// энэ системд холбогдоогүй байж болно.
+	HasSystemAccess(ctx context.Context, userID domain.ID) (bool, error)
+	// SetActive — ЗӨВХӨН sd_user.is_active-ийг тохируулна (Update нь ажилтны
+	// холбоос зэргийг бас хөндөх тул тусад нь).
+	SetActive(ctx context.Context, userID domain.ID, active bool) error
 	Update(ctx context.Context, user *domain.User) error
 	// UpdatePassword — Update() нь password баганыг хөндөхгүй тул нууц үг
 	// шинэчлэхэд тусад нь хэрэглэнэ.

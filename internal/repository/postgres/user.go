@@ -118,6 +118,31 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 	return r.linkEmployee(ctx, r.db, u.ID, u.EmployeeID)
 }
 
+// SetActive — repository.UserRepository-г үз.
+func (r *UserRepo) SetActive(ctx context.Context, userID domain.ID, active bool) error {
+	res, err := r.db.Exec(ctx,
+		`UPDATE sdplatform.sd_user SET is_active=$1, updated_at=$2::timestamp WHERE user_id=$3 AND deleted_at IS NULL`,
+		active, time.Now(), userID)
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// HasSystemAccess — repository.UserRepository-г үз.
+func (r *UserRepo) HasSystemAccess(ctx context.Context, userID domain.ID) (bool, error) {
+	var ok bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM sdplatform.sd_user_role ur
+			JOIN sdplatform.sd_system_role sr ON sr.role_id = ur.role_id AND sr.system_id = 10
+			WHERE ur.user_id = $1)`, userID).Scan(&ok)
+	return ok, err
+}
+
 // linkEmployee — хэрэглэгч ↔ ажилтны холбоос нь hr_employee.user_id дээр байна.
 func (r *UserRepo) linkEmployee(ctx context.Context, q hrQuerier, userID domain.ID, employeeID *domain.ID) error {
 	if _, err := q.Exec(ctx,
@@ -355,7 +380,14 @@ func (r *UserRepo) Delete(ctx context.Context, id domain.ID) error {
 func (r *UserRepo) List(ctx context.Context, f domain.UserFilter) ([]*domain.User, int64, error) {
 	args := []any{}
 	argIdx := 1
-	where := "WHERE u.deleted_at IS NULL"
+	// authdb нь бусад системтэй хуваалцсан: хэрэглэгч энэ системд (system 10)
+	// харьяалагдах нь sd_user_role -> sd_role -> sd_system_role(system_id=10)
+	// холбоосоор тодорхойлогдоно. Систем 10-ийн рольгүй хэрэглэгчийг (жишээ нь
+	// зөвхөн өөр системийн рольтой) жагсаалтад харуулахгүй.
+	where := `WHERE u.deleted_at IS NULL AND EXISTS (
+		SELECT 1 FROM sdplatform.sd_user_role sur
+		JOIN sdplatform.sd_system_role ssr ON ssr.role_id = sur.role_id AND ssr.system_id = 10
+		WHERE sur.user_id = u.user_id)`
 
 	if f.Search != "" {
 		where += fmt.Sprintf(" AND (u.username ILIKE $%d OR u.email ILIKE $%d OR u.firstname ILIKE $%d OR u.lastname ILIKE $%d OR pos.name ILIKE $%d)",

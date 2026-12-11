@@ -16,6 +16,13 @@ type UserService interface {
 	GetBySource(ctx context.Context, source string, id domain.ID) (*domain.User, error)
 	List(ctx context.Context, filter domain.UserFilter) ([]*domain.User, int64, error)
 	Create(ctx context.Context, req CreateUserRequest) (*domain.User, error)
+	// LookupAccount — нэвтрэх нэрээр (өөр системийн ч, идэвхгүй ч) бүртгэлтэй
+	// хэрэглэгч хайна. Байхгүй бол (nil, false, nil). member = энэ системийн
+	// (10) ролийн аль нэгтэй эсэх.
+	LookupAccount(ctx context.Context, username string) (user *domain.User, member bool, err error)
+	// SetActive — хэрэглэгчийн идэвхтэй эсэхийг л тохируулна (идэвхгүй болговол
+	// сессийг тасална).
+	SetActive(ctx context.Context, id domain.ID, active bool) error
 	Update(ctx context.Context, id domain.ID, req UpdateUserRequest) (*domain.User, error)
 	Delete(ctx context.Context, id domain.ID) error
 	// ChangePassword — админ бусад хэрэглэгчийн нууц үгийг сэргээнэ. Нууц үг
@@ -48,6 +55,14 @@ type CreateUserRequest struct {
 	EmployeeID *domain.ID
 	Employee   *CreateEmployeeRequest
 	IsActive   *bool
+	// RoleCount — олгох системийн ролийн тоо. Одоо байгаа (өөр системийн)
+	// хэрэглэгчийг энэ системд холбох нь ЗӨВХӨН роль олгосноор биелдэг тул
+	// тийм хэрэглэгчийг 0 ролиор "үүсгэхийг" зөвшөөрөхгүй.
+	RoleCount int
+	// LinkExisting — нэвтрэх нэр нь одоо байгаа (өөр системийн) хэрэглэгчийнх:
+	// ШИНЭ ҮҮСГЭХГҮЙ, тэр хэрэглэгчийг энэ системд холбоно (нууц үг, нэр, имэйл
+	// хөндөгдөхгүй). Админ нэрийг эхэлж хайж, олдсоныг мэдсэний дараа л тавина.
+	LinkExisting bool
 	// RequireDepartment — ажилтан ЗААВАЛ хэлтэстэй байна (системийн админ
 	// роль олгохгүй бол handler тавина).
 	RequireDepartment bool
@@ -156,6 +171,9 @@ func (s *userService) List(ctx context.Context, filter domain.UserFilter) ([]*do
 }
 
 func (s *userService) Create(ctx context.Context, req CreateUserRequest) (*domain.User, error) {
+	if req.LinkExisting {
+		return s.linkExistingAccount(ctx, req)
+	}
 	if s.employeeRepo != nil && req.EmployeeID == nil && req.Employee == nil {
 		return nil, domain.ErrInvalidInput
 	}
@@ -233,6 +251,66 @@ func (s *userService) Create(ctx context.Context, req CreateUserRequest) (*domai
 	}
 	user.Password = ""
 	return user, nil
+}
+
+func (s *userService) LookupAccount(ctx context.Context, username string) (*domain.User, bool, error) {
+	u, err := s.userRepo.GetByUsername(ctx, username)
+	if err == domain.ErrNotFound {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	member, err := s.userRepo.HasSystemAccess(ctx, u.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	u.Password = ""
+	return u, member, nil
+}
+
+func (s *userService) SetActive(ctx context.Context, id domain.ID, active bool) error {
+	if err := s.userRepo.SetActive(ctx, id, active); err != nil {
+		return err
+	}
+	if !active {
+		return s.userRepo.InvalidateSessions(ctx, id)
+	}
+	return nil
+}
+
+// linkExistingAccount — нэвтрэх нэрээр олдсон, өөр системээс бүртгэлтэй
+// хэрэглэгчийг энэ системд холбоно. Хэрэглэгчийн өөрийн өгөгдлийг (нууц үг,
+// нэр, имэйл, ажилтны холбоос) ХӨНДӨХГҮЙ. Роль олгох, идэвхтэй эсэхийг
+// тохируулах нь handler-т (роль амжилттай олгогдсоны ДАРАА идэвхжүүлнэ).
+func (s *userService) linkExistingAccount(ctx context.Context, req CreateUserRequest) (*domain.User, error) {
+	account, member, err := s.LookupAccount(ctx, req.Username)
+	if err != nil {
+		return nil, err
+	}
+	if account == nil {
+		return nil, domain.ErrNotFound
+	}
+	if member {
+		return nil, domain.ErrAlreadyExists
+	}
+	if req.RoleCount == 0 {
+		// Роль олгохгүй бол систем 10-д холбогдохгүй — хоосон үйлдэл болохгүй.
+		return nil, domain.ErrInvalidInput
+	}
+	// Хэлтсийн дарга ЗӨВХӨН өөрийн хэлтсийн хэрэглэгчийг холбоно; системийн
+	// админ (ScopeDepartmentID == nil) хэнийг ч.
+	if req.ScopeDepartmentID != nil {
+		dept, err := s.userRepo.DepartmentIDForUser(ctx, account.ID)
+		if err != nil {
+			return nil, err
+		}
+		if dept == nil || *dept != *req.ScopeDepartmentID {
+			return nil, domain.ErrOutsideDepartment
+		}
+	}
+	account.Linked = true
+	return account, nil
 }
 
 func applyEmployeeToUser(user *domain.User, employee *domain.Employee) {
