@@ -10,8 +10,36 @@ import (
 	"acquisition_backend/internal/domain"
 	"acquisition_backend/internal/pkg/hash"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// queryExecer — pgxpool.Pool болон pgx.Tx-д нийтлэг.
+type queryExecer interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
+
+// insertIfAny — "эхлээд SELECT, дутуу байвал л INSERT".
+//
+// selectSQL нь оруулах МӨРҮҮДИЙГ (аль хэдийн байгааг хасаад) гаргадаг асуулга.
+// Эхлээд `SELECT EXISTS(selectSQL)` — зөвхөн унших эрх хэрэгтэй. Оруулах мөр
+// байхгүй бол INSERT-ийг ОГТ ажиллуулахгүй. PostgreSQL нь INSERT эрхийг 0 мөр
+// орох байсан ч мэдэгдэл бүрт шалгадаг тул "WHERE NOT EXISTS"-тэй INSERT нь
+// лавлах бүрэн байсан ч INSERT эрхгүй хэрэглэгчийг (жишээ нь ГУС-ийн санд
+// холбогдсон) "permission denied" гэж унагадаг байв.
+func insertIfAny(ctx context.Context, q queryExecer, insertInto, selectSQL string, args ...any) error {
+	var missing bool
+	if err := q.QueryRow(ctx, "SELECT EXISTS ("+selectSQL+")", args...).Scan(&missing); err != nil {
+		return err
+	}
+	if !missing {
+		return nil
+	}
+	_, err := q.Exec(ctx, insertInto+" "+selectSQL, args...)
+	return err
+}
 
 // defaultPermissions — системийн бүх эрх "menu/form:permission" хэлбэрээр.
 var defaultPermissions = []string{
@@ -73,14 +101,19 @@ func (s *Seeder) SeedAuthLookups(ctx context.Context) error {
 		return err
 	}
 	// sd_system_role.system_id → sd_system FK тул систем 10 эхлээд байх ёстой.
-	if _, err := s.db.Exec(ctx, `
-		INSERT INTO sdplatform.sd_system (system_id, "name", description)
-		VALUES (10, 'Газар чөлөөлөлт', 'Газар чөлөөлөлтийн систем')
-		ON CONFLICT (system_id) DO NOTHING`); err != nil {
+	if err := ensureSystem10Row(ctx, s.db); err != nil {
 		return err
 	}
 	slog.Info("auth lookups seeded")
 	return nil
+}
+
+// ensureSystem10Row — sd_system-д систем 10 байхгүй бол л нэмнэ.
+func ensureSystem10Row(ctx context.Context, q queryExecer) error {
+	return insertIfAny(ctx, q,
+		`INSERT INTO sdplatform.sd_system (system_id, "name", description)`,
+		`SELECT 10, 'Газар чөлөөлөлт', 'Газар чөлөөлөлтийн систем'
+		 WHERE NOT EXISTS (SELECT 1 FROM sdplatform.sd_system WHERE system_id = 10)`)
 }
 
 // personTypes — codelists.cl_person_type-ийн БОДИТ лавлах (ГУС-аас өгсөн).
@@ -171,6 +204,20 @@ func (s *Seeder) seedLegalEntityTypes(ctx context.Context) error {
 func (s *Seeder) seedPersonTypes(ctx context.Context) error {
 	added := 0
 	for _, pt := range personTypes {
+		// Эхлээд SELECT: байвал INSERT оролдохгүй (INSERT эрх шаардахгүй).
+		var present bool
+		if err := s.db.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM codelists.cl_person_type
+				WHERE code = $1::int
+				   OR description = $2::text
+				   OR description_en = $3::text
+			)`, pt.Code, pt.Desc, pt.DescEn).Scan(&present); err != nil {
+			return err
+		}
+		if present {
+			continue
+		}
 		tag, err := s.db.Exec(ctx, `
 			INSERT INTO codelists.cl_person_type (code, description, description_en)
 			SELECT $1::int, $2::text, $3::text
@@ -348,16 +395,33 @@ func (s *Seeder) ensureSystem10Structure(ctx context.Context) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO sdplatform.sd_system (system_id, "name", description)
-		VALUES (10, 'Газар чөлөөлөлт', 'Газар чөлөөлөлтийн систем')
-		ON CONFLICT (system_id) DO NOTHING
-	`); err != nil {
+	if err := ensureSystem10Row(ctx, tx); err != nil {
 		return err
 	}
 
-	// Цэсүүд бүгд үндсэн түвшний (parent_code хоосон).
+	// Цэсүүд бүгд үндсэн түвшний (parent_code хоосон). Байгааг нь эхлээд
+	// уншиж, ЗӨВХӨН дутууг нэмнэ.
+	rows, err := tx.Query(ctx, `SELECT code FROM sdplatform.sd_menu WHERE code = ANY($1)`, system10MenuCodes())
+	if err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			rows.Close()
+			return err
+		}
+		have[c] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	for _, m := range system10MenuSeeds {
+		if have[m.code] {
+			continue
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO sdplatform.sd_menu (code, "name", menu_url, sort_order, created_at, parent_code)
 			VALUES (LEFT($1, 32), LEFT($2, 250), LEFT($3, 250), $4, NOW(), NULLIF($5, ''))
@@ -370,18 +434,18 @@ func (s *Seeder) ensureSystem10Structure(ctx context.Context) error {
 	// Маягтууд (sd_form) — цэс бүрт нэг. Нэр нь КОДЧИЛСОН латин нэр
 	// (land_acquisition г.м.) — system10MenuSeeds.formName-ыг үз.
 	formCodes, formNames := system10FormNames()
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO sdplatform.sd_form (form_name, code, created_at)
-		SELECT w.form_name, w.code, NOW()
+	if err := insertIfAny(ctx, tx,
+		`INSERT INTO sdplatform.sd_form (form_name, code, created_at)`,
+		`SELECT w.form_name, w.code, NOW()
 		FROM UNNEST($1::text[], $2::text[]) AS w(code, form_name)
 		JOIN sdplatform.sd_menu m ON m.code = w.code
 		WHERE NOT EXISTS (SELECT 1 FROM sdplatform.sd_form f WHERE f.code = w.code)`,
 		formCodes, formNames); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO sdplatform.sd_menu_form (form_id, menu_id, form_code, menu_code, created_at)
-		SELECT f.form_id, m.menu_id, f.code, m.code, NOW()
+	if err := insertIfAny(ctx, tx,
+		`INSERT INTO sdplatform.sd_menu_form (form_id, menu_id, form_code, menu_code, created_at)`,
+		`SELECT f.form_id, m.menu_id, f.code, m.code, NOW()
 		FROM sdplatform.sd_form f
 		JOIN sdplatform.sd_menu m ON m.code = f.code
 		WHERE m.code = ANY($1)
@@ -392,14 +456,14 @@ func (s *Seeder) ensureSystem10Structure(ctx context.Context) error {
 		return err
 	}
 
-	if _, err := tx.Exec(ctx, `
-		WITH wanted AS (
+	if err := insertIfAny(ctx, tx,
+		`INSERT INTO sdplatform.sd_form_permission (
+			form_id, permission_id, form_code, permission_code, created_at, updated_at
+		)`,
+		`WITH wanted AS (
 			SELECT split_part(v, ':', 1) AS form_code,
 			       substring(v from position(':' in v) + 1) AS permission_code
 			FROM unnest($1::text[]) AS t(v)
-		)
-		INSERT INTO sdplatform.sd_form_permission (
-			form_id, permission_id, form_code, permission_code, created_at, updated_at
 		)
 		SELECT DISTINCT ON (f.code, p.name)
 		       f.form_id, p.permission_id, f.code, p.name, NOW(), NOW()

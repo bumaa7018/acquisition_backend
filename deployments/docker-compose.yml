@@ -43,10 +43,14 @@ services:
       - ../.env
     environment:
       TZ: Asia/Ulaanbaatar
-      DB_HOST: postgres
-      DB_PORT: 5432
-      AUTH_DB_HOST: postgres
-      AUTH_DB_PORT: 5432
+      # appdb: .env-д DB_HOST/DB_PORT заасан бол тэр хаяг, заагаагүй бол дотоод
+      # "postgres" container.
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      # authdb: .env-д AUTH_DB_HOST/AUTH_DB_PORT заасан бол (жишээ нь гадаад ГУС
+      # сервер) тэр хаяг, заагаагүй бол дотоод "postgres" container.
+      AUTH_DB_HOST: ${AUTH_DB_HOST:-postgres}
+      AUTH_DB_PORT: ${AUTH_DB_PORT:-5432}
       # Backend container-аас middleware container рүү gov_network дотор хандана.
       MIDDLEWARE_BASE_URL: http://goverment-middleware:8081
       # GeoServer нь gov_network дээрх "geoserver" сервис

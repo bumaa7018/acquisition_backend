@@ -2,10 +2,13 @@ package seed
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"acquisition_backend/internal/domain"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // sdplatform-ын шинэ эрхийн загварт нэг системийн роль олон menu/permission
@@ -83,6 +86,21 @@ func permissionCode(action string) string {
 func (s *Seeder) ensureAction(ctx context.Context, action string) (*domain.Permission, error) {
 	code := permissionCode(action)
 	p := &domain.Permission{Name: action, Action: action, Code: code}
+	// Эхлээд SELECT: үйлдэл байвал INSERT-ийг ОГТ оролдохгүй (INSERT эрх
+	// шаардахгүй). Байгаа мөрүүдээс хамгийн бага permission_id-г авна.
+	var existingCreated time.Time
+	err := s.db.QueryRow(ctx, `
+		SELECT permission_id, COALESCE(created_at::timestamptz, NOW())
+		FROM sdplatform.sd_permission WHERE name = $1::text
+		ORDER BY permission_id LIMIT 1`, action).Scan(&p.ID, &existingCreated)
+	if err == nil {
+		p.CreatedAt = existingCreated
+		return p, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+
 	var created bool
 	if err := s.db.QueryRow(ctx, `
 		WITH ins AS (
