@@ -103,6 +103,7 @@ func TestAuthService_Login_Success(t *testing.T) {
 	user := &domain.User{ID: userID, Username: "testuser", Password: hashedPwd, IsActive: true}
 
 	userRepo.On("GetActiveByLogin", context.Background(), "testuser").Return(user, nil)
+	userRepo.On("UpdatePassword", context.Background(), userID, mock.AnythingOfType("string")).Return(nil)
 	userRepo.On("GetPermissions", context.Background(), userID).Return([]string{"users:read"}, nil)
 	userRepo.On("GetRoles", context.Background(), userID).Return([]string{"admin"}, nil)
 
