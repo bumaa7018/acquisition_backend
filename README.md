@@ -49,7 +49,7 @@ make up
 | HTTP | Gin |
 | Database | PostgreSQL 16 + pgx/v5 |
 | Migration | golang-migrate |
-| Auth | JWT (access + refresh) + bcrypt |
+| Auth | JWT (access + refresh) + MD5 password hashes (legacy bcrypt migrated on login) |
 | Config | caarlos0/env + godotenv |
 | Validation | go-playground/validator |
 | Logging | slog (structured JSON) |
@@ -67,7 +67,7 @@ internal/
   handler/http/   — Gin handlers, DTOs
   middleware/     — JWT auth, RBAC, logging, recovery, CORS
   pkg/jwt/        — token issue/verify
-  pkg/hash/       — bcrypt wrapper
+  pkg/hash/       — password hashing and verification
   pkg/response/   — unified API response
 migrations/       — *.up.sql / *.down.sql
 deployments/      — Dockerfile, docker-compose.yml

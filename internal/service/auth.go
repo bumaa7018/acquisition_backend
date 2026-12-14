@@ -214,6 +214,16 @@ func (s *authService) loginFrom(ctx context.Context, req LoginRequest, source st
 	if !user.IsActive {
 		return nil, domain.ErrForbidden
 	}
+	// Амжилттай нэвтэрсэн хуучин bcrypt хэрэглэгчийг MD5 формат руу шилжүүлнэ.
+	// Хадгалалт түр алдаа өгсөн ч зөв нууц үгээр нэвтрэхийг хориглохгүй.
+	if !hash.IsMD5(user.Password) {
+		hashed, hashErr := hash.Password(req.Password)
+		if hashErr == nil {
+			if updateErr := sourceRepo.UpdatePassword(ctx, user.ID, hashed); updateErr != nil {
+				slog.Warn("password hash migration to MD5 failed", "user_id", user.ID, "error", updateErr)
+			}
+		}
+	}
 	// Амжилттай — тоолуурыг цэвэрлэнэ.
 	s.loginLimiter.reset(req.Username)
 
