@@ -10,6 +10,7 @@ import (
 	"acquisition_backend/internal/domain"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -83,20 +84,8 @@ func (r *UserRepo) getBy(ctx context.Context, cond string, arg any) (*domain.Use
 }
 
 func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
-	dup, err := hrExists(ctx, r.db, `
-			SELECT EXISTS(
-				SELECT 1 FROM sdplatform.sd_user
-				WHERE deleted_at IS NULL
-				  AND (
-				      username = LEFT($1, 50)
-				      OR (NULLIF(BTRIM($2::text), '') IS NOT NULL AND email = LEFT(BTRIM($2::text), 250))
-				  )
-			)`, u.Username, u.Email)
-	if err != nil {
+	if err := checkUserDuplicate(ctx, r.db, u.Username, u.Email, nil); err != nil {
 		return err
-	}
-	if dup {
-		return domain.ErrAlreadyExists
 	}
 	if u.CreatedAt.IsZero() {
 		u.CreatedAt = time.Now()
@@ -104,16 +93,13 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 	if u.UpdatedAt.IsZero() {
 		u.UpdatedAt = time.Now()
 	}
-	err = r.db.QueryRow(ctx, `
+	err := r.db.QueryRow(ctx, `
 			INSERT INTO sdplatform.sd_user (username, email, password, firstname, lastname, created_at, updated_at, is_active)
 			VALUES (LEFT($1,50), LEFT(NULLIF(BTRIM($2::text), ''),250), LEFT($3,150), LEFT($4,50), LEFT($5,50), $6::date, $7::timestamp, $8)
 			RETURNING user_id`,
 		u.Username, u.Email, u.Password, u.FirstName, u.LastName, u.CreatedAt, u.UpdatedAt, u.IsActive).Scan(&u.ID)
 	if err != nil {
-		if strings.Contains(err.Error(), "duplicate key") {
-			return domain.ErrAlreadyExists
-		}
-		return err
+		return mapUserInsertError(err)
 	}
 	return r.linkEmployee(ctx, r.db, u.ID, u.EmployeeID)
 }
@@ -170,6 +156,11 @@ func (r *UserRepo) CreateWithEmployee(ctx context.Context, u *domain.User, e *do
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Нэвтрэх нэр/имэйл давхардлыг хүн, ажилтан бичихээс ӨМНӨ шалгана —
+	// эс бөгөөс хожим унаж ерөнхий алдаа өгнө.
+	if err := checkUserDuplicate(ctx, tx, u.Username, u.Email, nil); err != nil {
+		return err
+	}
 	if p != nil {
 		if err := insertPerson(ctx, tx, p); err != nil {
 			return err
@@ -197,10 +188,7 @@ func (r *UserRepo) CreateWithEmployee(ctx context.Context, u *domain.User, e *do
 			RETURNING user_id`,
 		u.Username, u.Email, u.Password, u.FirstName, u.LastName, u.CreatedAt, u.UpdatedAt, u.IsActive).Scan(&u.ID)
 	if err != nil {
-		if strings.Contains(err.Error(), "duplicate key") {
-			return domain.ErrAlreadyExists
-		}
-		return mapHRError(err)
+		return mapUserInsertError(err)
 	}
 	if u.EmployeeID != nil {
 		if _, err := tx.Exec(ctx,
@@ -319,20 +307,8 @@ func (r *UserRepo) attachRoles(ctx context.Context, users []*domain.User) error 
 }
 
 func (r *UserRepo) Update(ctx context.Context, u *domain.User) error {
-	dup, err := hrExists(ctx, r.db, `
-			SELECT EXISTS(
-				SELECT 1 FROM sdplatform.sd_user
-				WHERE deleted_at IS NULL AND user_id <> $3
-				  AND (
-				      username = LEFT($1, 50)
-				      OR (NULLIF(BTRIM($2::text), '') IS NOT NULL AND email = LEFT(BTRIM($2::text), 250))
-				  )
-			)`, u.Username, u.Email, u.ID)
-	if err != nil {
+	if err := checkUserDuplicate(ctx, r.db, u.Username, u.Email, &u.ID); err != nil {
 		return err
-	}
-	if dup {
-		return domain.ErrAlreadyExists
 	}
 	u.UpdatedAt = time.Now()
 	res, err := r.db.Exec(ctx, `
@@ -756,4 +732,48 @@ func (r *UserRepo) InvalidateRoleSessions(ctx context.Context, roleID domain.ID)
 		ON CONFLICT (user_source, user_id) DO UPDATE SET valid_from = EXCLUDED.valid_from`,
 		ids, r.source)
 	return err
+}
+
+// checkUserDuplicate — нэвтрэх нэр, имэйл өөр (устгагдаагүй) хэрэглэгчид
+// бүртгэлтэй эсэхийг шалгаад АЛЬ талбар давхардсаныг тодорхой алдаагаар
+// буцаана. excludeID өгвөл тэр хэрэглэгчийг (засах үед өөрийг нь) тооцохгүй.
+func checkUserDuplicate(ctx context.Context, q hrQuerier, username, email string, excludeID *domain.ID) error {
+	var usernameTaken, emailTaken bool
+	err := q.QueryRow(ctx, `
+		SELECT
+		  EXISTS(SELECT 1 FROM sdplatform.sd_user
+		         WHERE deleted_at IS NULL AND username = LEFT($1, 50)
+		           AND ($3::bigint IS NULL OR user_id <> $3)),
+		  EXISTS(SELECT 1 FROM sdplatform.sd_user
+		         WHERE deleted_at IS NULL
+		           AND NULLIF(BTRIM($2::text), '') IS NOT NULL
+		           AND email = LEFT(BTRIM($2::text), 250)
+		           AND ($3::bigint IS NULL OR user_id <> $3))`,
+		username, email, excludeID).Scan(&usernameTaken, &emailTaken)
+	if err != nil {
+		return err
+	}
+	switch {
+	case usernameTaken:
+		return domain.ErrUsernameTaken
+	case emailTaken:
+		return domain.ErrEmailTaken
+	}
+	return nil
+}
+
+// mapUserInsertError — INSERT үеийн unique зөрчлийг (race-ээр урьдчилсан
+// шалгалтаас гарсан) constraint-ийн нэрээр нь username/email гэж ялгана.
+func mapUserInsertError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		hint := strings.ToLower(pgErr.ConstraintName + " " + pgErr.Detail)
+		switch {
+		case strings.Contains(hint, "email"):
+			return domain.ErrEmailTaken
+		case strings.Contains(hint, "username"):
+			return domain.ErrUsernameTaken
+		}
+	}
+	return mapHRError(err)
 }

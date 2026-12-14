@@ -103,6 +103,11 @@ const (
 	ErrDepartmentRequired                Key = "department_required"
 	ErrOutsideDepartment                 Key = "outside_department"
 	ErrSystemAdminLimit                  Key = "system_admin_limit"
+	ErrUsernameTaken                     Key = "username_taken"
+	ErrEmailTaken                        Key = "email_taken"
+	ErrEmployeeHasUser                   Key = "employee_has_user"
+	ErrUserAlreadyInSystem               Key = "user_already_in_system"
+	ErrPersonRegisterTaken               Key = "person_register_taken"
 	ErrAcqOutsideDepartment              Key = "acq_outside_department"
 	ErrSourceFileUnavailable             Key = "source_file_unavailable"
 	ErrOwnershipUnavailable              Key = "ownership_unavailable"
@@ -232,6 +237,11 @@ var messages = map[Key][2]string{
 	ErrDepartmentRequired:                {"Системийн админаас бусад хэрэглэгчид хэлтэс заавал сонгоно (хэлтэстэй ажилтан).", "A department is required for every user except system administrators."},
 	ErrOutsideDepartment:                 {"Зөвхөн өөрийн хэлтсийн хэрэглэгчийг удирдах боломжтой.", "You can only manage users of your own department."},
 	ErrAcqOutsideDepartment:              {"Зөвхөн өөрийн хэлтсийн чөлөөлөлтийг харах боломжтой.", "You can only access land acquisitions of your own department."},
+	ErrUsernameTaken:                     {"Энэ нэвтрэх нэр бүртгэлтэй байна. Өөр нэвтрэх нэр оруулна уу.", "This username is already taken. Choose a different username."},
+	ErrEmailTaken:                        {"Энэ имэйл хаяг өөр хэрэглэгчид бүртгэлтэй байна. Имэйлээ шалгаад засна уу.", "This email address is already used by another user. Check and correct the email."},
+	ErrEmployeeHasUser:                   {"Сонгосон ажилтанд хэрэглэгчийн эрх аль хэдийн үүссэн байна. Өөр ажилтан сонгоно уу.", "The selected employee already has a user account. Select a different employee."},
+	ErrUserAlreadyInSystem:               {"Энэ хэрэглэгч системд аль хэдийн бүртгэлтэй байна.", "This user already has access to the system."},
+	ErrPersonRegisterTaken:               {"Энэ регистрийн дугаартай хүн бүртгэлтэй байна. Регистрийн дугаараа шалгана уу.", "A person with this register number already exists. Check the register number."},
 	ErrSystemAdminLimit:                  {"Системийн админ 3-аас олон байх боломжгүй.", "There cannot be more than 3 system administrators."},
 	ErrSourceFileUnavailable:             {"Эх системийн файл сервер тохируулагдаагүй тул хавсралтын файлыг харах боломжгүй.", "The source file server is not configured, so the attachment cannot be opened."},
 	ErrOwnershipUnavailable:              {"ХУР системийн холболт тохируулагдаагүй тул УБЕГ-ийн өмчлөлийн мэдээлэл татах боломжгүй.", "The XYP gateway is not configured, so the state ownership registry cannot be fetched."},

@@ -182,7 +182,7 @@ func (s *userService) Create(ctx context.Context, req CreateUserRequest) (*domai
 		return nil, err
 	}
 	if existing != nil {
-		return nil, domain.ErrAlreadyExists
+		return nil, domain.ErrUsernameTaken
 	}
 
 	hashed, err := hash.Password(req.Password)
@@ -205,7 +205,7 @@ func (s *userService) Create(ctx context.Context, req CreateUserRequest) (*domai
 	if s.employeeRepo != nil {
 		if req.EmployeeID != nil {
 			if existing, err := s.userRepo.GetByEmployeeID(ctx, *req.EmployeeID); err == nil && existing != nil {
-				return nil, domain.ErrAlreadyExists
+				return nil, domain.ErrEmployeeHasUser
 			} else if err != nil && err != domain.ErrNotFound {
 				return nil, err
 			}
@@ -292,7 +292,7 @@ func (s *userService) linkExistingAccount(ctx context.Context, req CreateUserReq
 		return nil, domain.ErrNotFound
 	}
 	if member {
-		return nil, domain.ErrAlreadyExists
+		return nil, domain.ErrUserAlreadyInSystem
 	}
 	if req.RoleCount == 0 {
 		// Роль олгохгүй бол систем 10-д холбогдохгүй — хоосон үйлдэл болохгүй.

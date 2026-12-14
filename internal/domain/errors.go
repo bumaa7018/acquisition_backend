@@ -51,6 +51,13 @@ var (
 	// ErrOutsideDepartment — хэлтсийн дарга өөр хэлтсийн хэрэглэгч/ажилтныг
 	// удирдах гэсэн.
 	ErrOutsideDepartment = errors.New("target is outside the caller's department")
+	// Хэрэглэгч үүсгэх/засах үеийн ТОДОРХОЙ давхардлууд — ErrAlreadyExists
+	// (ерөнхий "Давхардсан бичлэг")-ийн оронд аль талбар давхардсаныг хэлнэ.
+	ErrUsernameTaken       = errors.New("username already taken")
+	ErrEmailTaken          = errors.New("email already taken")
+	ErrEmployeeHasUser     = errors.New("employee already has a user account")
+	ErrUserAlreadyInSystem = errors.New("user already has access to this system")
+	ErrPersonRegisterTaken = errors.New("person register number already exists")
 	// ErrSystemAdminLimit — системийн админ MaxSystemAdmins-аас хэтэрнэ.
 	ErrSystemAdminLimit = errors.New("system admin limit reached")
 	// Эх системийн файл серверийн хаяг (.env) тохируулаагүй.
