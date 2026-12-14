@@ -269,6 +269,16 @@ func mapError(err error) (int, i18n.Key) {
 		return http.StatusUnprocessableEntity, i18n.ErrDepartmentRequired
 	case domain.ErrOutsideDepartment:
 		return http.StatusForbidden, i18n.ErrOutsideDepartment
+	case domain.ErrUsernameTaken:
+		return http.StatusConflict, i18n.ErrUsernameTaken
+	case domain.ErrEmailTaken:
+		return http.StatusConflict, i18n.ErrEmailTaken
+	case domain.ErrEmployeeHasUser:
+		return http.StatusConflict, i18n.ErrEmployeeHasUser
+	case domain.ErrUserAlreadyInSystem:
+		return http.StatusConflict, i18n.ErrUserAlreadyInSystem
+	case domain.ErrPersonRegisterTaken:
+		return http.StatusConflict, i18n.ErrPersonRegisterTaken
 	case domain.ErrSystemAdminLimit:
 		return http.StatusConflict, i18n.ErrSystemAdminLimit
 	case domain.ErrSourceFileNotConfigured:

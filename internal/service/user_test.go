@@ -72,7 +72,7 @@ func TestUserService_Create_DuplicateUsername(t *testing.T) {
 		Password: "Password123!",
 	})
 
-	assert.ErrorIs(t, err, domain.ErrAlreadyExists)
+	assert.ErrorIs(t, err, domain.ErrUsernameTaken)
 }
 
 // Нэвтрэх нэр одоо байгаа, энэ системд ролигүй (өөр системийн, идэвхгүй ч байж
@@ -118,7 +118,7 @@ func TestUserService_Create_LinkExistingAlreadyMember(t *testing.T) {
 	svc := service.NewUserService(repo)
 	_, err := svc.Create(context.Background(), service.CreateUserRequest{Username: "member", LinkExisting: true, RoleCount: 1})
 
-	assert.ErrorIs(t, err, domain.ErrAlreadyExists)
+	assert.ErrorIs(t, err, domain.ErrUserAlreadyInSystem)
 }
 
 // Роль олгохгүй бол холбох нь хоосон үйлдэл тул татгалзана.

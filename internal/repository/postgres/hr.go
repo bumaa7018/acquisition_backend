@@ -393,7 +393,7 @@ func (r *HRRepo) CreatePosition(ctx context.Context, p *domain.Position) error {
 		return err
 	}
 	if dup {
-		return domain.ErrAlreadyExists
+		return domain.ErrPersonRegisterTaken
 	}
 	now := time.Now()
 	p.CreatedAt = now
@@ -845,7 +845,9 @@ func (r *HRRepo) UpdateEmployee(ctx context.Context, e *domain.Employee) error {
 	if res.RowsAffected() == 0 {
 		return domain.ErrNotFound
 	}
-	return nil
+	// Commit заавал: үгүй бол deferred Rollback өөрчлөлтийг буцааж, API
+	// "амжилттай" гэж хариулсан ч алба хэлтэс/албан тушаал өөрчлөгдөхгүй.
+	return mapHRError(tx.Commit(ctx))
 }
 
 // DeleteEmployee — схемд deleted_at байхгүй тул is_active=0 болгоно.
