@@ -962,6 +962,8 @@ func firstNonEmpty(v ...string) string {
 // захирамж. Буцаах string нь холбоос үүсээгүй шалтгаан (анхааруулга).
 func saveReportLinks(ctx context.Context, tx pgx.Tx, sessionID string, row *ReportRow, parcel *importedParcel) (string, error) {
 	acqID := parcel.acquisitionID
+	// Засвараас ӨМНӨ уншиж түр хадгалсан мөр хуучин бичлэгтэй байж болно.
+	row.FundingSource = canonicalFunding(row.FundingSource)
 	// Төлөвлөгөөний «Бүтээн байгуулалт» — ЗӨВХӨН энэ импортын үүсгэсэн төлөвлөгөөнд.
 	if _, err := tx.Exec(ctx, `UPDATE plan SET gazner=$2, updated_at=NOW()
 		WHERE id=(SELECT plan_id FROM land_acquisition WHERE id=$1) AND NULLIF($2,'') IS NOT NULL
@@ -1015,8 +1017,8 @@ func saveReportLinks(ctx context.Context, tx pgx.Tx, sessionID string, row *Repo
 	}
 
 	var fundingID *string
-	if funding := normalize(row.FundingSource); funding != "" {
-		parts := regexp.MustCompile(`\s*—\s*|\s+-\s+`).Split(funding, -1)
+	if funding := row.FundingSource; funding != "" {
+		parts := reFundingSep.Split(funding, -1)
 		organization := parts[0]
 		sourceType := strings.Join(parts[1:], " — ")
 		if sourceType == "" {

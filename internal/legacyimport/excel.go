@@ -239,7 +239,7 @@ func readReportSheet(file, sheet string, t sheetTable) ([]ReportRow, []string, b
 			SourceFile: file, SourceSheet: sheet, ExcelRow: r,
 			RowNo: text(r, "rowNo"), ParcelID: parcelID, OldParcelID: oldParcelID, SheetYear: sheetYear,
 			ProjectName: text(r, "projectName"), ConstructionType: text(r, "constructionType"),
-			DecisionNo: text(r, "decisionNo"), ListNo: text(r, "listNo"), FundingSource: text(r, "fundingSource"),
+			DecisionNo: text(r, "decisionNo"), ListNo: text(r, "listNo"), FundingSource: canonicalFunding(text(r, "fundingSource")),
 			Decree: decree, DecreeDate: parseDate(decree),
 			HolderName: text(r, "holderName"), HolderRegisterNo: cleanRegisterNo(text(r, "holderRegisterNo")),
 			Address:        text(r, "address"),

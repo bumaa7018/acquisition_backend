@@ -31,6 +31,33 @@ func normalize(value string) string {
 	return strings.TrimSpace(reSpaces.ReplaceAllString(value, " "))
 }
 
+// capitalFunding — нийслэлийн санхүүжилтийн ЦОРЫН ГАНЦ бичлэг (defaultBudget-тай ижил).
+const capitalFunding = "Нийслэл"
+
+// reFundingSep — «Байгууллага — Төрөл» хэлбэрийн тусгаарлагч.
+var reFundingSep = regexp.MustCompile(`\s*—\s*|\s+-\s+`)
+
+// canonicalFunding — «нийслэл», «Нийслэлийн төсөв» зэргийг «Нийслэл» болгоно.
+// Өөрөөр бичсэн нь тайлан, самбарт тусдаа эх үүсвэр болж хуваагддаг. Зөвхөн
+// БҮТЭН таарсныг солино: «Улс, нийслэлийн төсөв, гадаадын зээл…» хэвээр үлдэнэ.
+// scripts/merge_capital_funding_sources.sql-тэй ижил дүрэм.
+func canonicalFunding(value string) string {
+	value = normalize(value)
+	parts := reFundingSep.Split(value, -1)
+	changed := false
+	for i, p := range parts {
+		switch strings.ToLower(p) {
+		case "нийслэл", "нийслэлийн төсөв":
+			changed = changed || p != capitalFunding
+			parts[i] = capitalFunding
+		}
+	}
+	if !changed {
+		return value
+	}
+	return strings.Join(parts, " — ")
+}
+
 // headerKey — толгой тулгах түлхүүр: жижиг үсэг, зөвхөн үсэг/тоо.
 func headerKey(value string) string {
 	var b strings.Builder
